@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 2,
+  "name": "Pixel Debloat Safe (User 0)",
+  "author": "DroidJunkie",
+  "targetSkin": "Pixel",
+  "animationScale": 0.75,
+  "densityDpi": null,
+  "chargeStopThresholdPct": 80,
+  "debloatPackages": [
+    "com.google.android.apps.tips",
+    "com.google.android.videos",
+    "com.google.android.apps.youtube.music",
+    "com.google.android.apps.safetyhub",
+    "com.google.android.projection.gearhead"
+  ],
+  "deviceConfigFlags": {},
+  "macroCommands": [
+    "pm trim-caches 999999999999"
+  ]
+}

@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">ColdShell</string>
+    <string name="brand_title">ColdShell</string>
+    <string name="brand_subtitle">by Droid Junky</string>
+    <string name="command_center">コマンドセンター</string>
+    <string name="offline_sandbox_active">オフラインサンドボックス有効 • ネットワーク遮断</string>
+    <string name="tile_snap_clipboard">クリップボード保存</string>
+    <string name="tile_quick_receipt">レシート読取</string>
+    <string name="tile_alert_catcher">通知キャッチャー</string>
+    <string name="tile_custom_action">クイックツール</string>
+    <string name="widget_catcher_description">ホーム画面からオフライン通知キャッチャーをワンタップ切替。</string>
+    <string name="shortcut_scan_receipt">レシート読取</string>
+    <string name="shortcut_scrub_media">EXIF削除</string>
+    <string name="shortcut_file_explorer">ファイル管理</string>
+    <string name="shortcut_toggle_catcher">通知切替</string>
+    <string name="nav_customize">カスタマイズ</string>
+    <string name="nav_settings">設定とセキュリティ</string>
+    <string name="wizard_welcome_title">ColdShell へようこそ</string>
+    <string name="wizard_welcome_desc">100% オフライン・ゼロクラウドのプライバシー＆ハードウェア診断ワークベンチ。</string>
+    <string name="wizard_security_title">セキュリティとプライバシー最優先</string>
+    <string name="wizard_security_desc">生体認証、カスタムPIN、おとりPINでローカル保管庫と2FA鍵を保護します。</string>
+    <string name="wizard_configure_now">今すぐ設定</string>
+    <string name="wizard_skip_for_now">後で設定（設定とセキュリティから変更可）</string>
+    <string name="wizard_hardware_title">ハードウェア解析完了</string>
+    <string name="wizard_enter_command_center">コマンドセンターへ</string>
+    <string name="wizard_detected_language">検出言語: %1$s (変更)</string>
+    <string name="search_vault_placeholder">保管庫検索、計算、68F to C、P0300…</string>
+</resources>

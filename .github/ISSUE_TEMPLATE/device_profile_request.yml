@@ -1,0 +1,49 @@
+name: Device Profile Request
+description: Request an OEM debloat preset, SoC thermal profile, or starter .amtprofile for your device
+title: "[Device Profile]: "
+labels: ["enhancement", "device-profile"]
+body:
+  - type: input
+    id: device_model
+    attributes:
+      label: Manufacturer, Model & Codename
+      placeholder: "Samsung Galaxy S25 Ultra (SM-S938U) / Google Pixel 10 Pro XL"
+    validations:
+      required: true
+
+  - type: input
+    id: rom_android
+    attributes:
+      label: OS Skin & Android Version
+      placeholder: "One UI 8 (Android 16) / OxygenOS 16 / Stock Pixel / GrapheneOS"
+    validations:
+      required: true
+
+  - type: input
+    id: soc
+    attributes:
+      label: SoC / Chipset
+      placeholder: "Snapdragon 8 Elite / Google Tensor G5 / Dimensity 9400"
+    validations:
+      required: true
+
+  - type: textarea
+    id: packages_or_tweaks
+    attributes:
+      label: Candidate Packages, sysfs Paths, or DeviceConfig Flags
+      description: List verified safe package names, sysfs thermal/charging nodes, or safe tweaks tested on this device.
+      placeholder: |
+        - com.example.bloatware (Safe — preinstalled promo app)
+        - /sys/class/power_supply/battery/...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Verification Checklist
+      options:
+        - label: I tested these packages/tweaks on a real device without breaking boot, telephony, or SystemUI.
+          required: true
+        - label: No proprietary binaries or copyrighted OEM files are attached.
+          required: true

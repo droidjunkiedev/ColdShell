@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# Release signing credentials & artifacts (never commit)
+keystore.properties
+*.jks
+*.keystore
+app/release/
+**/build/
+*.apk
+*.aab
+mapping.txt

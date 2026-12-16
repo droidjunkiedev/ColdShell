@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="cleaned_media"
+        path="cleaned/" />
+    <files-path
+        name="receipt_photos"
+        path="receipts/" />
+    <files-path
+        name="scanned_pdfs"
+        path="pdfs/" />
+    <files-path
+        name="extracted_apks"
+        path="apks/" />
+    <files-path
+        name="stripped_media"
+        path="media/" />
+    <files-path
+        name="voice_memos"
+        path="audio/" />
+    <files-path
+        name="diagnostic_logs"
+        path="logs/" />
+    <files-path
+        name="partition_backups"
+        path="backups/" />
+    <files-path
+        name="shared_exports"
+        path="shared/" />
+    <cache-path
+        name="camera_captures"
+        path="captures/" />
+    <external-path
+        name="external_storage"
+        path="." />
+</paths>

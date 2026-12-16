@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">ColdShell</string>
+    <string name="brand_title">ColdShell</string>
+    <string name="brand_subtitle">بواسطة Droid Junky</string>
+    <string name="command_center">مركز القيادة</string>
+    <string name="offline_sandbox_active">بيئة معزولة بالكامل • بدون شبكة</string>
+    <string name="tile_snap_clipboard">حفظ الحافظة</string>
+    <string name="tile_quick_receipt">مسح إيصال</string>
+    <string name="tile_alert_catcher">ملتقط التنبيهات</string>
+    <string name="tile_custom_action">إجراء سريع</string>
+    <string name="widget_catcher_description">تشغيل أو إيقاف ملتقط الإشعارات بدون إنترنت مباشرة من الشاشة الرئيسية.</string>
+    <string name="shortcut_scan_receipt">مسح إيصال</string>
+    <string name="shortcut_scrub_media">مسح EXIF</string>
+    <string name="shortcut_file_explorer">مستكشف الملفات</string>
+    <string name="shortcut_toggle_catcher">تبديل التنبيهات</string>
+    <string name="nav_customize">تخصيص</string>
+    <string name="nav_settings">الإعدادات والأمان</string>
+    <string name="wizard_welcome_title">مرحباً بك في ColdShell</string>
+    <string name="wizard_welcome_desc">ورشة خصوصية وعتاد تعمل بدون إنترنت أو سحابة بنسبة 100%.</string>
+    <string name="wizard_security_title">الأمان والخصوصية أولاً</string>
+    <string name="wizard_security_desc">احمِ خزنتك المحلية وإيصالاتك ورموز 2FA بالبصمة أو رمز PIN مخصص أو رمز تمويه.</string>
+    <string name="wizard_configure_now">الإعداد الآن</string>
+    <string name="wizard_skip_for_now">تخطي الآن (قابل للإعداد من الإعدادات والأمان)</string>
+    <string name="wizard_hardware_title">ملف العتاد جاهز</string>
+    <string name="wizard_enter_command_center">دخول مركز القيادة</string>
+    <string name="wizard_detected_language">اللغة المكتشفة: %1$s (تغيير)</string>
+    <string name="search_vault_placeholder">ابحث في الخزنة، حسابات، 68F to C، P0300…</string>
+</resources>

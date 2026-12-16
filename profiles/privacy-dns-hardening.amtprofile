@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 2,
+  "name": "Privacy & Private DNS Hardening (Quad9)",
+  "author": "DroidJunkie",
+  "targetSkin": "ANY",
+  "animationScale": 1.00,
+  "densityDpi": null,
+  "chargeStopThresholdPct": 80,
+  "debloatPackages": [],
+  "deviceConfigFlags": {},
+  "macroCommands": [
+    "settings put global private_dns_mode hostname",
+    "settings put global private_dns_specifier dns.quad9.net",
+    "settings put global wifi_scan_always_enabled 0",
+    "settings put global ble_scan_always_enabled 0",
+    "dumpsys deviceidle force-idle"
+  ]
+}

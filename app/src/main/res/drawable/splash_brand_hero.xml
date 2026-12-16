@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <!-- Pitch-black OLED radial backdrop ring -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0 L240,0 L240,240 L0,240 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1400E5A0"
+        android:strokeWidth="2"
+        android:pathData="M120,24 A96,96 0 1,0 120,216 A96,96 0 1,0 120,24 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2822D3EE"
+        android:strokeWidth="1.5"
+        android:pathData="M120,42 A78,78 0 1,0 120,198 A78,78 0 1,0 120,42 Z" />
+    <!-- Armored Droid Junky Hex Shield -->
+    <path
+        android:fillColor="#091016"
+        android:strokeColor="#00E5A0"
+        android:strokeWidth="4"
+        android:pathData="M120,46 L178,72 L178,128 C178,162 152,184 120,196 C88,184 62,162 62,128 L62,72 Z" />
+    <!-- Inner Cyber Trace -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="2.5"
+        android:pathData="M120,62 L164,82 L164,126 C164,151 144,169 120,178 C96,169 76,151 76,126 L76,82 Z" />
+    <!-- Central SoC / Multi-Tool Die -->
+    <path
+        android:fillColor="#00E5A0"
+        android:pathData="M98,96 L142,96 C146,96 149,99 149,103 L149,137 C149,141 146,144 142,144 L98,144 C94,144 91,141 91,137 L91,103 C91,99 94,96 98,96 Z" />
+    <path
+        android:fillColor="#04070A"
+        android:pathData="M103,108 L137,108 L137,132 L103,132 Z" />
+    <!-- Die Pins -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M106,84 L112,84 L112,96 L106,96 Z M128,84 L134,84 L134,96 L128,96 Z M106,144 L112,144 L112,156 L106,156 Z M128,144 L134,144 L134,156 L128,156 Z M79,108 L91,108 L91,114 L79,114 Z M79,126 L91,126 L91,132 L79,132 Z M149,108 L161,108 L161,114 L149,114 Z M149,126 L161,126 L161,132 L149,132 Z" />
+    <!-- Telemetry Pulse Wave Inside Die -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E5A0"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M106,120 L113,120 L117,112 L123,128 L127,120 L134,120" />
+</vector>

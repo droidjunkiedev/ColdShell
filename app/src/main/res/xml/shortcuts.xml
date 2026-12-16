@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_delete"
+        android:shortcutId="clean_cache"
+        android:shortcutLongLabel="@string/shortcut_clean_cache"
+        android:shortcutShortLabel="@string/shortcut_clean_cache">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.droidjunkie.multitool.MainActivity"
+            android:targetPackage="com.droidjunkie.multitool">
+            <extra
+                android:name="com.droidjunkie.multitool.EXTRA_SHORTCUT_ACTION"
+                android:value="clean_cache" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_manage"
+        android:shortcutId="fast_animations"
+        android:shortcutLongLabel="@string/shortcut_fast_animations"
+        android:shortcutShortLabel="@string/shortcut_fast_animations">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.droidjunkie.multitool.MainActivity"
+            android:targetPackage="com.droidjunkie.multitool">
+            <extra
+                android:name="com.droidjunkie.multitool.EXTRA_SHORTCUT_ACTION"
+                android:value="fast_animations" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_preferences"
+        android:shortcutId="wireless_adb"
+        android:shortcutLongLabel="@string/shortcut_wireless_adb"
+        android:shortcutShortLabel="@string/shortcut_wireless_adb">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.droidjunkie.multitool.MainActivity"
+            android:targetPackage="com.droidjunkie.multitool">
+            <extra
+                android:name="com.droidjunkie.multitool.EXTRA_SHORTCUT_ACTION"
+                android:value="wireless_adb" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_lock_power_off"
+        android:shortcutId="power_matrix"
+        android:shortcutLongLabel="@string/shortcut_power_matrix"
+        android:shortcutShortLabel="@string/shortcut_power_matrix">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.droidjunkie.multitool.MainActivity"
+            android:targetPackage="com.droidjunkie.multitool">
+            <extra
+                android:name="com.droidjunkie.multitool.EXTRA_SHORTCUT_ACTION"
+                android:value="power_matrix" />
+        </intent>
+    </shortcut>
+</shortcuts>

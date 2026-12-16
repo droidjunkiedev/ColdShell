@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">ColdShell</string>
+    <string name="brand_title">ColdShell</string>
+    <string name="brand_subtitle">por Droid Junky</string>
+    <string name="command_center">Central de Comando</string>
+    <string name="offline_sandbox_active">Sandbox Offline Ativo • Zero Rede</string>
+    <string name="tile_snap_clipboard">Salvar Área de Transferência</string>
+    <string name="tile_quick_receipt">Escanear Recibo</string>
+    <string name="tile_alert_catcher">Capturador de Alertas</string>
+    <string name="tile_custom_action">Ação Rápida</string>
+    <string name="widget_catcher_description">Alterne o Capturador de Alertas offline diretamente da tela inicial.</string>
+    <string name="shortcut_scan_receipt">Escanear Recibo</string>
+    <string name="shortcut_scrub_media">Limpar Mídia</string>
+    <string name="shortcut_file_explorer">Arquivos</string>
+    <string name="shortcut_toggle_catcher">Alternar Alertas</string>
+    <string name="nav_customize">Personalizar</string>
+    <string name="nav_settings">Configurações</string>
+    <string name="wizard_welcome_title">Bem-vindo ao ColdShell</string>
+    <string name="wizard_welcome_desc">Bancada técnica e de privacidade 100% offline, sem nuvem.</string>
+    <string name="wizard_security_title">Segurança e Privacidade Primeiro</string>
+    <string name="wizard_security_desc">Proteja seu cofre local, recibos e 2FA com biometria, PIN personalizado ou PIN Isca.</string>
+    <string name="wizard_configure_now">Configurar Agora</string>
+    <string name="wizard_skip_for_now">Pular por Agora (Configurável em Configurações e Segurança)</string>
+    <string name="wizard_hardware_title">Perfil de Hardware Pronto</string>
+    <string name="wizard_enter_command_center">Abrir Central de Comando</string>
+    <string name="wizard_detected_language">Detectado: %1$s (Alterar)</string>
+    <string name="search_vault_placeholder">Buscar cofre, contas, 68F to C, P0300…</string>
+</resources>

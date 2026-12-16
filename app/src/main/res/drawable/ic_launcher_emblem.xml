@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer obsidian precision hex shield -->
+    <path
+        android:fillColor="#0E141B"
+        android:strokeColor="#00E5A0"
+        android:strokeWidth="2.4"
+        android:pathData="M54,18 L82,31 L82,58 C82,74 69,85 54,91 C39,85 26,74 26,58 L26,31 Z" />
+    <!-- Inner cyan circuit ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="1.6"
+        android:pathData="M54,25 L75,35 L75,57 C75,69 65,78 54,83 C43,78 33,69 33,57 L33,35 Z" />
+    <!-- Precision multi-tool wrench / silicon chip core -->
+    <path
+        android:fillColor="#00E5A0"
+        android:pathData="M45,42 L63,42 C65.2,42 67,43.8 67,46 L67,62 C67,64.2 65.2,66 63,66 L45,66 C42.8,66 41,64.2 41,62 L41,46 C41,43.8 42.8,42 45,42 Z" />
+    <path
+        android:fillColor="#05080C"
+        android:pathData="M47,48 L61,48 L61,60 L47,60 Z" />
+    <!-- Silicon pins -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M48,36 L51,36 L51,42 L48,42 Z M57,36 L60,36 L60,42 L57,42 Z M48,66 L51,66 L51,72 L48,72 Z M57,66 L60,66 L60,72 L57,72 Z M35,48 L41,48 L41,51 L35,51 Z M35,57 L41,57 L41,60 L35,60 Z M67,48 L73,48 L73,51 L67,51 Z M67,57 L73,57 L73,60 L67,60 Z" />
+    <!-- Center glowing core dot -->
+    <path
+        android:fillColor="#00E5A0"
+        android:pathData="M54,51 A3,3 0 1,0 54,57 A3,3 0 1,0 54,51 Z" />
+</vector>
