@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.droidjunkie.multitool.adb.LocalAdbClient
 import com.droidjunkie.multitool.core.CommandSnapshotEntry
 import com.droidjunkie.multitool.core.CommandSnapshotStore
 import com.droidjunkie.multitool.core.CrashLogger

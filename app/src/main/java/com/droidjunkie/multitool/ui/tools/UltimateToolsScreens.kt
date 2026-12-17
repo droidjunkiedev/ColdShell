@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Security
@@ -60,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.droidjunkie.multitool.automation.LocalAutomationRule
 import com.droidjunkie.multitool.automation.LocalRuleEngine
 import com.droidjunkie.multitool.automation.RuleDeviceSnapshot
 import com.droidjunkie.multitool.automation.RuleTriggerType

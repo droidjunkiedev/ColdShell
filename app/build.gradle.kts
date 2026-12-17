@@ -67,7 +67,7 @@ android {
             buildConfigField("boolean", "IS_PLAY_BUILD", "false")
             buildConfigField("boolean", "ENABLE_FULL_ROOT_FLASHING", "true")
             buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"GitHub / Obtainium\"")
-            buildConfigField("String", "SUPPORT_URL", "\"https://buymeacoffee.com/droidjunkie\"")
+            buildConfigField("String", "SUPPORT_URL", "\"https://buymeacoffee.com/droidjunkij\"")
         }
         create("play") {
             dimension = "distribution"

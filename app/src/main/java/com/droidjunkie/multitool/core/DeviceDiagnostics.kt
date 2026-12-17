@@ -139,7 +139,13 @@ object DeviceDiagnostics {
         val width = display?.mode?.physicalWidth ?: context.resources.displayMetrics.widthPixels
         val height = display?.mode?.physicalHeight ?: context.resources.displayMetrics.heightPixels
 
-        val hdrCaps = display?.hdrCapabilities?.supportedHdrTypes?.map { type ->
+        val rawHdrTypes: IntArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            display?.mode?.supportedHdrTypes
+        } else {
+            @Suppress("DEPRECATION")
+            display?.hdrCapabilities?.supportedHdrTypes
+        }
+        val hdrCaps = rawHdrTypes?.map { type ->
             when (type) {
                 Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "Dolby Vision"
                 Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"

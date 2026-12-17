@@ -81,7 +81,6 @@ import com.droidjunkie.multitool.adb.LocalAdbClient
 import com.droidjunkie.multitool.adb.LocalAdbState
 import com.droidjunkie.multitool.adb.WirelessAdbPairingDialog
 import com.droidjunkie.multitool.core.AmtProfilePack
-import com.droidjunkie.multitool.core.CommandSnapshotEntry
 import com.droidjunkie.multitool.core.CommandSnapshotStore
 import com.droidjunkie.multitool.core.DeviceHardwareProfile
 import com.droidjunkie.multitool.core.DeviceSkin

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.Immutable
-import com.droidjunkie.multitool.core.CrashLogger
 import com.droidjunkie.multitool.core.FaultIsolatedScope
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService

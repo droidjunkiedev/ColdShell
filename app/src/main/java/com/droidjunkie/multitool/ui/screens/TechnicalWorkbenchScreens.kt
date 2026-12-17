@@ -63,7 +63,6 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
@@ -112,7 +111,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.droidjunkie.multitool.core.ApkInspector
 import com.droidjunkie.multitool.core.CameraHardwareInspector
-import com.droidjunkie.multitool.core.CoreClockInfo
 import com.droidjunkie.multitool.core.CpuMemoryLab
 import com.droidjunkie.multitool.core.DeviceDiagnostics
 import com.droidjunkie.multitool.core.DeviceHardwareProfile
@@ -123,7 +121,6 @@ import com.droidjunkie.multitool.core.InstalledAppSummary
 import com.droidjunkie.multitool.core.PasswordGenerator
 import com.droidjunkie.multitool.core.QrGenerator
 import com.droidjunkie.multitool.core.StorageManager
-import com.droidjunkie.multitool.core.ThermalZoneReading
 import com.droidjunkie.multitool.core.WifiSecurity
 import com.droidjunkie.multitool.data.AppPreferences
 import com.droidjunkie.multitool.data.MultiToolDatabase

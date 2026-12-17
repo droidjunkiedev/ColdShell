@@ -78,7 +78,6 @@ import com.droidjunkie.multitool.debloat.ExportedSystemActivity
 import com.droidjunkie.multitool.debloat.OemDebloatManager
 import com.droidjunkie.multitool.debloat.OemDebloatProfile
 import com.droidjunkie.multitool.diagnostics.DeepDiagnosticsEngine
-import com.droidjunkie.multitool.shell.PrivilegedShellBridge
 import com.droidjunkie.multitool.shell.UnifiedShellRouter
 import com.droidjunkie.multitool.ui.components.AnimatedFeatureInfoDrawer
 import com.droidjunkie.multitool.ui.components.CriticalActionDialog

@@ -1,6 +1,6 @@
 # ColdShell (`v1.0.1`)
 
-**ColdShell** (formerly *Android Multi Tool*) by **DroidJunkie** is a self-contained, zero-cloud Android privacy, diagnostics, and **Built-In Wireless ADB (`UID 2000`)** workbench. Built in Kotlin and Jetpack Compose (Material 3), ColdShell keeps every file, receipt, 2FA seed, and diagnostic log strictly on-device with zero analytics, zero cloud telemetry, and zero third-party shell managers required.
+**ColdShell** (`com.droidjunkie.multitool`) by **DroidJunkie** is a self-contained, zero-cloud Android privacy, diagnostics, and **Built-In Wireless ADB (`UID 2000`)** workbench. Built in Kotlin and Jetpack Compose (Material 3), ColdShell keeps every file, receipt, 2FA seed, and diagnostic log strictly on-device with zero analytics, zero cloud telemetry, and zero third-party shell managers required.
 
 ---
 
@@ -25,23 +25,15 @@
 
 ---
 
-## Screenshots
-
-| Command Center | Daily & Field | System & Lab | Security & Vault |
-| :---: | :---: | :---: | :---: |
-| ![Command Center](screenshots/command.png) | ![Daily & Field](screenshots/daily_field.png) | ![System & Lab](screenshots/system_lab.png) | ![Security & Vault](screenshots/security.png) |
-
----
-
 ## Installation
 
 ### Option 1: Obtainium (Recommended for Automatic FOSS Updates)
 1. Open **Obtainium** and tap **Add App**.
-2. Enter the repository URL: `https://github.com/DroidJunkie/ColdShell`
+2. Enter the repository URL: `https://github.com/droidjunkiedev/ColdShell`
 3. Obtainium automatically tracks `ColdShell-v*-arm64.apk` releases from GitHub Releases.
 
 ### Option 2: Direct GitHub APK Release & Signature Verification
-1. Download `ColdShell-v1.0.1-arm64.apk` from the [GitHub Releases](https://github.com/DroidJunkie/ColdShell/releases) page.
+1. Download `ColdShell-v1.0.1-arm64.apk` from the [GitHub Releases](https://github.com/droidjunkiedev/ColdShell/releases) page.
 2. Verify the APK signing certificate SHA-256 digest before installing:
 
 ```bash
@@ -79,6 +71,6 @@ Starter `.amtprofile` presets are available in [`/profiles`](profiles/):
 
 ## License, Support & Attribution
 
-- **License:** Distributed under the **GNU General Public License v3.0 (GPLv3)**. See [`LICENSE`](LICENSE) for the full text.
+- **License:** Distributed under the **GNU General Public License v3.0 (GPL-3.0)**. See [`LICENSE`](LICENSE) for the full text.
 - **Bug Reports & Diagnostics:** Open a GitHub Issue or email `supportdroidjunkie@gmail.com` directly from ColdShell's built-in Flight Recorder.
-- **Support Development (FOSS):** If ColdShell saves you time, you can support ongoing open-source work at [buymeacoffee.com/droidjunkie](https://buymeacoffee.com/droidjunkie).
+- **Support Development (FOSS):** If ColdShell saves you time, you can support ongoing open-source work at [buymeacoffee.com/droidjunkij](https://buymeacoffee.com/droidjunkij).

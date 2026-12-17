@@ -2,12 +2,8 @@
 .gradle
 /local.properties
 local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+.idea/
+.kotlin/
 .DS_Store
 /build
 /captures
@@ -19,6 +15,8 @@ keystore.properties
 *.jks
 *.keystore
 app/release/
+app/play/release/
+app/foss/release/
 **/build/
 *.apk
 *.aab
