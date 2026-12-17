@@ -1,5 +1,7 @@
 package com.droidjunkie.multitool.tiles
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -9,6 +11,7 @@ import android.service.quicksettings.TileService
 import android.widget.Toast
 import com.droidjunkie.multitool.adb.LocalAdbClient
 import com.droidjunkie.multitool.core.CrashLogger
+import com.droidjunkie.multitool.core.LinkSanitizer
 import com.droidjunkie.multitool.root.PrivacyAndIntegrityManager
 import com.droidjunkie.multitool.root.RootEnvironmentManager
 import com.droidjunkie.multitool.shell.PrivilegedShellBridge
@@ -19,9 +22,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/**
- * 1. SELinux Toggle Quick Settings Tile (Enforcing <-> Permissive when rooted; Hardened read-only otherwise).
- */
 class SelinuxToggleTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -74,7 +74,7 @@ class SelinuxToggleTileService : TileService() {
 }
 
 /**
- * 2. 0.75x / 1.0x Speed Quick Settings Tile (instant animation scale toggle via Built-In Wireless ADB or Root).
+ * 0.5x <-> 1.0x animation scale toggle via Built-In Wireless ADB or Root.
  */
 class FastAnimationsTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -88,8 +88,8 @@ class FastAnimationsTileService : TileService() {
         super.onClick()
         scope.launch {
             val cur = PrivilegedShellBridge.readAnimationScales(applicationContext)
-            val enableFast = cur.animatorScale >= 0.9f
-            val target = if (enableFast) 0.75f else 1.0f
+            val enableFast = cur.animatorScale >= 0.85f
+            val target = if (enableFast) 0.5f else 1.0f
             val tStr = String.format(java.util.Locale.US, "%.2f", target)
             val res = UnifiedShellRouter.execute(
                 applicationContext,
@@ -110,8 +110,8 @@ class FastAnimationsTileService : TileService() {
     private fun updateTileState() {
         val tile = qsTile ?: return
         val cur = PrivilegedShellBridge.readAnimationScales(applicationContext)
-        val fast = cur.animatorScale <= 0.8f
-        tile.label = "0.75x / 1.0x Speed"
+        val fast = cur.animatorScale <= 0.75f
+        tile.label = "0.5x / 1.0x Speed"
         tile.state = if (fast) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = "${cur.animatorScale}x"
@@ -125,9 +125,6 @@ class FastAnimationsTileService : TileService() {
     }
 }
 
-/**
- * 3. Caffeine Quick Settings Tile (keeps screen awake up to 30 minutes).
- */
 class CaffeineTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
@@ -146,7 +143,7 @@ class CaffeineTileService : TileService() {
                 @Suppress("DEPRECATION")
                 val wl = pm?.newWakeLock(
                     PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE,
-                    "AndroidMultiTool:CaffeineTile"
+                    "ColdShell:CaffeineTile"
                 )
                 wl?.acquire(30L * 60L * 1000L)
                 wakeLock = wl
@@ -175,10 +172,6 @@ class CaffeineTileService : TileService() {
     }
 }
 
-/**
- * 4. AMT Wireless ADB Quick Settings Tile — one-tap reconnect to 127.0.0.1 after reboot
- * using saved RSA keys and NsdManager mDNS discovery.
- */
 class WirelessAdbTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -235,10 +228,6 @@ class WirelessAdbTileService : TileService() {
     }
 }
 
-/**
- * 5. Force Deep Doze Quick Settings Tile — triggers `dumpsys deviceidle force-idle` via
- * Built-In Wireless ADB (UID 2000) or Root (UID 0).
- */
 class ForceDeepDozeTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -292,9 +281,6 @@ class ForceDeepDozeTileService : TileService() {
     }
 }
 
-/**
- * 6. Systemless Hosts Quick Settings Tile (toggles AMT systemless /etc/hosts ad-block overlay).
- */
 class SystemlessHostsTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -335,5 +321,50 @@ class SystemlessHostsTileService : TileService() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+}
+
+/**
+ * Clean Clipboard / Link Quick Settings Tile — strips tracking parameters from any copied URL
+ * or wipes sensitive clipboard text on demand.
+ */
+class CleanClipboardTileService : TileService() {
+    override fun onStartListening() {
+        super.onStartListening()
+        qsTile?.apply {
+            label = "Clean Clipboard"
+            state = Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                subtitle = "Strip URL / Wipe"
+            }
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        runCatching {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val raw = cm?.primaryClip?.getItemAt(0)?.coerceToText(applicationContext)?.toString()?.trim().orEmpty()
+            if (raw.contains("http://") || raw.contains("https://")) {
+                val res = LinkSanitizer.sanitize(raw)
+                cm?.setPrimaryClip(ClipData.newPlainText("Cleaned URL", res.cleanedUrl))
+                val msg = if (res.removedParams.isNotEmpty()) {
+                    "Stripped ${res.removedParams.size} tracker(s) from clipboard URL"
+                } else {
+                    "Clipboard URL is already clean"
+                }
+                Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                cm?.clearPrimaryClip()
+                Toast.makeText(applicationContext, "Clipboard cleared", Toast.LENGTH_SHORT).show()
+            } else {
+                cm?.setPrimaryClip(ClipData.newPlainText("", ""))
+                Toast.makeText(applicationContext, "Clipboard cleared", Toast.LENGTH_SHORT).show()
+            }
+        }.onFailure {
+            CrashLogger.logError("CleanClipboardTile", "Failed cleaning clipboard", it)
+            Toast.makeText(applicationContext, "Open ColdShell to clean clipboard", Toast.LENGTH_SHORT).show()
+        }
     }
 }

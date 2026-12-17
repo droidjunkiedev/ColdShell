@@ -218,6 +218,68 @@ fun FirstLaunchWelcomeWizard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
+
+                        if (introCardIndex == cards.lastIndex) {
+                            HorizontalDivider()
+                            Text(
+                                text = "Choose Your Mode",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            val isPower = preferences.userExperienceMode == "POWER"
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        preferencesManager.update {
+                                            it.copy(
+                                                userExperienceMode = "EVERYDAY",
+                                                pinnedFavoriteIds = listOf(
+                                                    com.droidjunkie.multitool.data.ToolDestination.CLEANLINK_QR.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.MEDIA_SCRUBBER.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.RECEIPTS_DOCS.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.ALERT_CLIP_CATCHER.id
+                                                )
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (!isPower) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Everyday Privacy", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text("No Setup Required", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        preferencesManager.update {
+                                            it.copy(
+                                                userExperienceMode = "POWER",
+                                                pinnedFavoriteIds = listOf(
+                                                    com.droidjunkie.multitool.data.ToolDestination.NON_ROOT_WORKBENCH.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.MEDIA_SCRUBBER.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.HARDWARE_SENSORS.id,
+                                                    com.droidjunkie.multitool.data.ToolDestination.SYSTEM_FILES.id
+                                                )
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isPower) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Power User", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text("Wireless ADB / Root", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+
                         Text(
                             text = "Card ${introCardIndex + 1} of ${cards.size}",
                             style = MaterialTheme.typography.labelSmall,

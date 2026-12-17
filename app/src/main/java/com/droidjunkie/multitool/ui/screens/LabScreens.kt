@@ -220,6 +220,7 @@ private fun PermissionAuditorTab(onShowMessage: (String) -> Unit) {
             item { EmptyStateCard("No apps with elevated privileges detected.") }
         } else {
             items(audited, key = { it.packageName }) { item ->
+                val auditScope = rememberCoroutineScope()
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable {
                         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}"))
@@ -238,6 +239,30 @@ private fun PermissionAuditorTab(onShowMessage: (String) -> Unit) {
                             item.privileges.forEach { priv ->
                                 AssistChip(onClick = {}, label = { Text(priv) })
                             }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}"))
+                                    runCatching { context.startActivity(intent) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Revoke in Settings", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                            FilledTonalButton(
+                                onClick = {
+                                    auditScope.launch {
+                                        val (res, _) = com.droidjunkie.multitool.core.CommandSnapshotStore.executeWithAutoSnapshot(
+                                            context,
+                                            "cmd appops set ${item.packageName} WAKE_LOCK ignore"
+                                        )
+                                        onShowMessage(
+                                            if (res.success) "Revoked WAKE_LOCK for ${item.appName} (snapshot saved)"
+                                            else "Connect Wireless ADB or use Revoke in Settings"
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Block Wakelock", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                         }
                     }
                 }

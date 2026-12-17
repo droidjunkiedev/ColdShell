@@ -1,4 +1,4 @@
-# ColdShell — R8 / ProGuard Keep Rules (v1.0.0)
+# ColdShell — R8 / ProGuard Keep Rules (v1.0.1)
 
 # Room Entities, DAOs & Database
 -keep class com.droidjunkie.multitool.data.** { *; }

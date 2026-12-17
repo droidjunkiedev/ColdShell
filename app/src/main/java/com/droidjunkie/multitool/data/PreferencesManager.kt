@@ -179,6 +179,8 @@ data class RgbColor(
 
 data class AppPreferences(
     val onboardingCompleted: Boolean = false,
+    val userExperienceMode: String = "EVERYDAY",
+    val clipboardPrivacyGuardEnabled: Boolean = false,
     val appLanguageTag: String = "",
     val lockMaxRefreshRate: Boolean = true,
 
@@ -303,6 +305,8 @@ class PreferencesManager private constructor(context: Context) {
 
     private fun load(): AppPreferences {
         val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
+        val userMode = prefs.getString(KEY_USER_MODE, "EVERYDAY").orEmpty().ifBlank { "EVERYDAY" }
+        val clipGuard = prefs.getBoolean(KEY_CLIPBOARD_GUARD, false)
         val langTag = prefs.getString(KEY_LANGUAGE_TAG, "").orEmpty()
         val lockMaxHz = prefs.getBoolean(KEY_LOCK_MAX_HZ, true)
 
@@ -324,7 +328,7 @@ class PreferencesManager private constructor(context: Context) {
         val pinnedFavorites = if (pinnedRaw.isNullOrBlank()) {
             AppPreferences.defaultPinnedFavorites()
         } else {
-            pinnedRaw.split(",").filter { it.isNotBlank() }.take(4)
+            pinnedRaw.split(",").filter { it.isNotBlank() }.take(6)
                 .ifEmpty { AppPreferences.defaultPinnedFavorites() }
         }
 
@@ -382,6 +386,8 @@ class PreferencesManager private constructor(context: Context) {
 
         return AppPreferences(
             onboardingCompleted = onboardingDone,
+            userExperienceMode = userMode,
+            clipboardPrivacyGuardEnabled = clipGuard,
             appLanguageTag = langTag,
             lockMaxRefreshRate = lockMaxHz,
             themePreset = themePreset,
@@ -526,6 +532,8 @@ class PreferencesManager private constructor(context: Context) {
     private fun persist(p: AppPreferences) {
         prefs.edit().apply {
             putBoolean(KEY_ONBOARDING_DONE, p.onboardingCompleted)
+            putString(KEY_USER_MODE, p.userExperienceMode)
+            putBoolean(KEY_CLIPBOARD_GUARD, p.clipboardPrivacyGuardEnabled)
             putString(KEY_LANGUAGE_TAG, p.appLanguageTag)
             putBoolean(KEY_LOCK_MAX_HZ, p.lockMaxRefreshRate)
 
@@ -542,7 +550,7 @@ class PreferencesManager private constructor(context: Context) {
             putBoolean(KEY_SHOWCASE_DEMO_MODE, p.showcaseDemoMode)
             putBoolean(KEY_ALLOW_SCREENSHOTS_V2, p.allowScreenshots)
             putBoolean(KEY_EXPAND_TECH_PROOFS, p.expandTechnicalProofsDefault)
-            putString(KEY_PINNED_FAVORITES, p.pinnedFavoriteIds.take(4).joinToString(","))
+            putString(KEY_PINNED_FAVORITES, p.pinnedFavoriteIds.take(6).joinToString(","))
 
             putString(KEY_QT1, p.quickTile1Action)
             putString(KEY_QT2, p.quickTile2Action)
@@ -692,6 +700,8 @@ class PreferencesManager private constructor(context: Context) {
         private const val KEY_ROOT_BOOT_IO = "root_boot_io"
         private const val KEY_ROOT_BOOT_TCP = "root_boot_tcp"
         private const val KEY_ROOT_BOOT_SWAP = "root_boot_swappiness"
+        private const val KEY_USER_MODE = "user_experience_mode"
+        private const val KEY_CLIPBOARD_GUARD = "clipboard_privacy_guard"
 
         @Volatile
         private var instance: PreferencesManager? = null

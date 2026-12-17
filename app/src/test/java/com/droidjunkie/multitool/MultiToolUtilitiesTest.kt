@@ -833,4 +833,30 @@ class MultiToolUtilitiesTest {
         assertEquals("true", parsedFlags.first().value)
         assertEquals(2, parsedMacros.size)
     }
+
+    @Test
+    fun v101GlobalSearchReconnectGuidanceAndFlightRecorderHeaderWork() {
+        // Global Search Registry resolves key System & Lab + Daily & Field tools
+        val dnsHits = com.droidjunkie.multitool.ui.components.GlobalToolSearchRegistry.search("DNS")
+        assertTrue(dnsHits.any { it.id == "privacy_dns" && it.nonRootSubTab == 3 })
+
+        val cacheHits = com.droidjunkie.multitool.ui.components.GlobalToolSearchRegistry.search("cache")
+        assertTrue(cacheHits.any { it.id == "apps_debloat" && it.nonRootSubTab == 1 })
+
+        val exifHits = com.droidjunkie.multitool.ui.components.GlobalToolSearchRegistry.search("EXIF")
+        assertTrue(exifHits.any { it.id == "exif_strip" })
+
+        // OEM & Android 10-13 reconnect diagnostics
+        val android10Msg = com.droidjunkie.multitool.adb.LocalAdbClient.buildReconnectGuidance(sdkInt = 29, manufacturer = "Google")
+        assertTrue(android10Msg.contains("Android 10"))
+        val samsungMsg = com.droidjunkie.multitool.adb.LocalAdbClient.buildReconnectGuidance(sdkInt = 34, manufacturer = "samsung")
+        assertTrue(samsungMsg.contains("Samsung"))
+        val onePlusMsg = com.droidjunkie.multitool.adb.LocalAdbClient.buildReconnectGuidance(sdkInt = 34, manufacturer = "OnePlus")
+        assertTrue(onePlusMsg.contains("OxygenOS"))
+
+        // Flight Recorder device header format
+        val header = com.droidjunkie.multitool.core.CrashLogger.buildDeviceHeader(modeLabel = "ADB")
+        assertTrue(header.startsWith("ColdShell v"))
+        assertTrue(header.contains("| Mode: ADB"))
+    }
 }

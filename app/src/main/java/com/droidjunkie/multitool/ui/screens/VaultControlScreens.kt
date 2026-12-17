@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,8 +36,16 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPasteOff
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Fingerprint
@@ -51,6 +60,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
@@ -89,8 +99,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.droidjunkie.multitool.BuildConfig
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.droidjunkie.multitool.core.AmtBackupManager
 import com.droidjunkie.multitool.core.AmtRestoreSummary
+import com.droidjunkie.multitool.core.CommandSnapshotStore
+import com.droidjunkie.multitool.shell.ShellBackend
+import com.droidjunkie.multitool.shell.UnifiedShellRouter
+import com.droidjunkie.multitool.ui.components.PixelAmber
+import com.droidjunkie.multitool.ui.components.PixelBlue
+import com.droidjunkie.multitool.ui.components.PixelEmerald
+import com.droidjunkie.multitool.ui.components.PixelFlatToolRow
+import com.droidjunkie.multitool.ui.components.PixelIndigo
+import com.droidjunkie.multitool.ui.components.PixelOrange
+import com.droidjunkie.multitool.ui.components.PixelPurple
+import com.droidjunkie.multitool.ui.components.PixelSectionHeader
+import com.droidjunkie.multitool.ui.components.PixelTeal
 import com.droidjunkie.multitool.core.AppIconManager
 import com.droidjunkie.multitool.security.SigningIntegrity
 import com.droidjunkie.multitool.core.CrashLogger
@@ -178,6 +201,7 @@ fun SettingsSecurityHubScreen(
     onPanicWiped: () -> Unit,
     onHardwareRescanned: (DeviceHardwareProfile) -> Unit,
     onLaunchEmailLog: (File) -> Unit,
+    onOpenAppearance: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -189,11 +213,11 @@ fun SettingsSecurityHubScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         WorkbenchSubTabs(
             tabs = listOf(
-                "Security & Lock",
+                "Security & Settings",
                 "Storage & Retention",
                 "Encrypted Backup",
                 "Local Automation",
-                "Diagnostics & Logs"
+                "Bug Report & Logs"
             ),
             selectedIndex = selectedTab,
             onSelect = { selectedTab = it }
@@ -204,6 +228,9 @@ fun SettingsSecurityHubScreen(
                 preferences = preferences,
                 onTestBiometricUnlock = onTestBiometricUnlock,
                 onPanicWiped = onPanicWiped,
+                onJumpToBackup = { selectedTab = 2 },
+                onJumpToBugReport = { selectedTab = 4 },
+                onOpenAppearance = onOpenAppearance,
                 onShowMessage = onShowMessage
             )
             1 -> StorageRetentionScreen(preferencesManager, preferences, onShowMessage)
@@ -781,6 +808,9 @@ fun SecurityLockScreen(
     preferences: AppPreferences,
     onTestBiometricUnlock: () -> Unit,
     onPanicWiped: () -> Unit,
+    onJumpToBackup: () -> Unit = {},
+    onJumpToBugReport: () -> Unit = {},
+    onOpenAppearance: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -794,9 +824,15 @@ fun SecurityLockScreen(
         ) == BiometricManager.BIOMETRIC_SUCCESS
     }
 
+    val snapshots by CommandSnapshotStore.snapshots.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { CommandSnapshotStore.load(context) }
+
     var panicStep by remember { mutableStateOf(0) }
     var wipeConfirmText by remember { mutableStateOf("") }
     var duressPinInput by rememberSaveable { mutableStateOf("") }
+    var showRollbackDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showLicenseDialog by remember { mutableStateOf(false) }
     var techDetailsExpanded by rememberSaveable(preferences.expandTechnicalProofsDefault) {
         mutableStateOf(preferences.expandTechnicalProofsDefault)
     }
@@ -804,8 +840,101 @@ fun SecurityLockScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Flat Pixel Pill-and-Circle Quick Sections: Protection, Appearance, Support & About
+        item(key = "sec_flat_protection") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PixelSectionHeader(
+                    title = "Protection",
+                    pillText = if (preferences.biometricLockEnabled) "Locked" else "Local Only",
+                    pillColor = PixelEmerald
+                )
+                PixelFlatToolRow(
+                    title = "Clipboard Privacy Guard",
+                    subtitle = if (preferences.clipboardPrivacyGuardEnabled) "Auto-strip URLs active · Tap to wipe" else "Strip copied URL trackers & wipe fast",
+                    icon = Icons.Filled.ContentPasteOff,
+                    badgeColor = PixelTeal,
+                    trailingBadge = if (preferences.clipboardPrivacyGuardEnabled) "ON" else "OFF",
+                    onClick = {
+                        val next = !preferences.clipboardPrivacyGuardEnabled
+                        preferencesManager.update { it.copy(clipboardPrivacyGuardEnabled = next) }
+                        cleanOrWipeClipboard(context, onShowMessage)
+                    }
+                )
+                PixelFlatToolRow(
+                    title = "Encrypted Local Vault Backup",
+                    subtitle = "Password-protected .amtbackup export & restore",
+                    icon = Icons.Filled.Backup,
+                    badgeColor = PixelBlue,
+                    onClick = onJumpToBackup
+                )
+
+                PixelSectionHeader(title = "Appearance")
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Surface Theme", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        val modes = listOf(
+                            SurfaceMode.LIGHT to "Light",
+                            SurfaceMode.DARK to "Dark",
+                            SurfaceMode.OLED_BLACK to "OLED Black"
+                        )
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            modes.forEachIndexed { index, (mode, label) ->
+                                SegmentedButton(
+                                    selected = preferences.surfaceMode == mode,
+                                    onClick = { preferencesManager.update { it.copy(surfaceMode = mode) } },
+                                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                                    icon = {}
+                                ) { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                            }
+                        }
+                    }
+                }
+                PixelFlatToolRow(
+                    title = "Custom RGB & App Icons",
+                    subtitle = "Accent colors, gradients & stealth icons",
+                    icon = Icons.Filled.Palette,
+                    badgeColor = PixelPurple,
+                    onClick = onOpenAppearance
+                )
+                PixelFlatToolRow(
+                    title = "Language",
+                    subtitle = preferences.appLanguageTag.ifBlank { "System default" },
+                    icon = Icons.Filled.Language,
+                    badgeColor = PixelIndigo,
+                    onClick = { showLanguageDialog = true }
+                )
+
+                PixelSectionHeader(title = "Support & About")
+                PixelFlatToolRow(
+                    title = "Bug Report & Logs",
+                    subtitle = "Live logcat, Flight Recorder & support email",
+                    icon = Icons.Filled.BugReport,
+                    badgeColor = PixelOrange,
+                    onClick = onJumpToBugReport
+                )
+                PixelFlatToolRow(
+                    title = "Rollback / Command History",
+                    subtitle = if (snapshots.isEmpty()) "No ADB tweaks recorded yet" else "${snapshots.size} saved prior values ready to revert",
+                    icon = Icons.Filled.History,
+                    badgeColor = PixelAmber,
+                    trailingBadge = if (snapshots.isNotEmpty()) "${snapshots.size}" else null,
+                    onClick = { showRollbackDialog = true }
+                )
+                PixelFlatToolRow(
+                    title = "Version (v${BuildConfig.VERSION_NAME}) & Licenses",
+                    subtitle = "GNU GPLv3 · ${BuildConfig.DISTRIBUTION_CHANNEL}",
+                    icon = Icons.Filled.Info,
+                    badgeColor = PixelEmerald,
+                    onClick = { showLicenseDialog = true }
+                )
+            }
+        }
         item {
             HeroWorkbenchCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1218,6 +1347,114 @@ fun SecurityLockScreen(
                 }
             }
         }
+    }
+
+    if (showRollbackDialog) {
+        AlertDialog(
+            onDismissRequest = { showRollbackDialog = false },
+            title = { Text("Rollback / Command History (${snapshots.size})", fontWeight = FontWeight.Bold) },
+            text = {
+                if (snapshots.isEmpty()) {
+                    Text(
+                        "ColdShell automatically records the exact previous value before running ADB settings, AppOps, or DeviceConfig tweaks so you can revert any change in one tap.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        snapshots.values.sortedByDescending { it.capturedAtMs }.forEach { entry ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(entry.targetKeyOrOp, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Prior: ${entry.priorValue} (${entry.namespaceOrPackage})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = CommandSnapshotStore.revertSnapshotKey(context, entry.snapshotKey)
+                                                onShowMessage(if (res.success) "Reverted ${entry.targetKeyOrOp}" else res.output)
+                                            }
+                                        }
+                                    ) { Text("Revert") }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRollbackDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text("App Language", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LocaleHelper.supportedLanguages.forEach { lang ->
+                        val selected = preferences.appLanguageTag == lang.tag
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    preferencesManager.update { it.copy(appLanguageTag = lang.tag) }
+                                    LocaleHelper.applyLanguageTag(lang.tag)
+                                    showLanguageDialog = false
+                                    onShowMessage("Language set to ${lang.nativeLabel}")
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(lang.nativeLabel, style = MaterialTheme.typography.bodyMedium)
+                            if (selected) Text("Active", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLanguageDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showLicenseDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicenseDialog = false },
+            title = { Text("ColdShell v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "ColdShell v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n" +
+                        "Channel: ${BuildConfig.DISTRIBUTION_CHANNEL}\n" +
+                        "Author: DroidJunkie\n" +
+                        "License: GNU General Public License v3.0 (GPLv3)\n" +
+                        "Support: ${CrashLogger.SUPPORT_EMAIL}\n\n" +
+                        "Open-source, zero-cloud privacy & system utility. All data stays strictly on your device.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = { TextButton(onClick = { showLicenseDialog = false }) { Text("Close") } }
+        )
     }
 
     if (panicStep == 1) {
@@ -1777,11 +2014,45 @@ fun DiagnosticsLogsScreen(
     var logcatLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var logcatLevel by remember { mutableStateOf("I") }
     var logcatQuery by remember { mutableStateOf("") }
+    var logcatPulling by remember { mutableStateOf(false) }
+    var logcatPaused by remember { mutableStateOf(false) }
+    var logcatSource by remember { mutableStateOf("App-only") }
+    var logcatUpdatedAt by remember { mutableStateOf("—") }
+    val logcatScrollState = rememberScrollState()
 
     fun refreshLogs() {
         scope.launch {
             logFiles = withContext(Dispatchers.IO) { CrashLogger.listLogs(context) }
-            logcatLines = LogcatReader.readRecentLogs(maxLines = 150, minLevel = logcatLevel, filterText = logcatQuery)
+            if (logcatPaused) return@launch
+            logcatPulling = true
+            val backend = UnifiedShellRouter.probe(context).activeBackend
+            val pulled: Pair<List<String>, String> = withContext(Dispatchers.IO) {
+                if (backend == ShellBackend.ROOT || backend == ShellBackend.LOCAL_ADB) {
+                    val res = UnifiedShellRouter.execute(context, "logcat -d -t 200 *:$logcatLevel")
+                    if (res.success && res.output.isNotBlank()) {
+                        val q = logcatQuery.trim()
+                        val filtered = res.output.lines()
+                            .filter { it.isNotBlank() && (q.isEmpty() || it.contains(q, ignoreCase = true)) }
+                            .takeLast(200)
+                        val src = if (res.backendUsed == ShellBackend.ROOT) "Root" else "ADB"
+                        filtered to src
+                    } else {
+                        LogcatReader.readRecentLogs(maxLines = 200, minLevel = logcatLevel, filterText = logcatQuery) to "App-only"
+                    }
+                } else {
+                    LogcatReader.readRecentLogs(maxLines = 200, minLevel = logcatLevel, filterText = logcatQuery) to "App-only"
+                }
+            }
+            logcatLines = pulled.first.takeLast(200)
+            logcatSource = pulled.second
+            logcatUpdatedAt = java.text.SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+            logcatPulling = false
+        }
+    }
+
+    LaunchedEffect(logcatLines.size, logcatPaused) {
+        if (!logcatPaused && logcatLines.isNotEmpty()) {
+            logcatScrollState.scrollTo(logcatScrollState.maxValue)
         }
     }
 
@@ -1897,7 +2168,44 @@ fun DiagnosticsLogsScreen(
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Live Filterable Logcat Viewer", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Live Filterable Logcat Viewer", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { logcatPaused = !logcatPaused },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (logcatPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                    contentDescription = if (logcatPaused) "Resume auto-scroll" else "Pause auto-scroll",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val text = "${CrashLogger.buildDeviceHeader()}\n\n${logcatLines.joinToString("\n")}"
+                                    copyToClipboard(context, "ColdShell Logcat", text)
+                                    onShowMessage("Copied ${logcatLines.size} logcat lines")
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = "Copy logcat", modifier = Modifier.size(17.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    logcatLines = emptyList()
+                                    onShowMessage("Cleared logcat view")
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear logcat", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("V", "D", "I", "W", "E").forEach { lvl ->
                             FilterChip(
@@ -1915,24 +2223,44 @@ fun DiagnosticsLogsScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        FilledTonalButton(onClick = { refreshLogs() }) {
-                            Text("Pull")
+                        FilledTonalButton(
+                            enabled = !logcatPulling,
+                            onClick = {
+                                logcatPaused = false
+                                refreshLogs()
+                            }
+                        ) {
+                            if (logcatPulling) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Pull")
+                            }
                         }
                     }
+                    Text(
+                        text = "Updated $logcatUpdatedAt · ${logcatLines.size} lines · $logcatSource" +
+                            if (logcatPaused) " · Paused" else " · Auto-scroll",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(190.dp)
                     ) {
                         Text(
-                            text = logcatLines.takeLast(45).joinToString("\n").ifBlank { "No matching logcat lines." },
+                            text = logcatLines.takeLast(200).joinToString("\n").ifBlank { "No matching logcat lines." },
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier
                                 .padding(8.dp)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(logcatScrollState)
                         )
                     }
                 }

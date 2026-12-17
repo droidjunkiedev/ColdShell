@@ -19,9 +19,11 @@ data class AuditedAppPrivilege(
 
 object PermissionAuditor {
     private val sensitivePermissions = mapOf(
-        "android.permission.SYSTEM_ALERT_WINDOW" to "Overlay (Draw Over Apps)",
+        "android.permission.RECORD_AUDIO" to "Microphone",
+        "android.permission.ACCESS_FINE_LOCATION" to "Precise Location",
         "android.permission.ACCESS_BACKGROUND_LOCATION" to "Background Location",
-        "android.permission.REQUEST_INSTALL_PACKAGES" to "Install APKs",
+        "android.permission.REQUEST_INSTALL_PACKAGES" to "Install Unknown Apps",
+        "android.permission.SYSTEM_ALERT_WINDOW" to "Overlay (Draw Over Apps)",
         "android.permission.BIND_ACCESSIBILITY_SERVICE" to "Accessibility Service",
         "android.permission.READ_SMS" to "Read SMS",
         "android.permission.RECEIVE_BOOT_COMPLETED" to "Auto-Start on Boot"

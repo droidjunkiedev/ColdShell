@@ -13,6 +13,17 @@ val keystoreProps = Properties().apply {
     }
 }
 
+val ciKeystoreFile = file("release.jks")
+val ciStorePassword: String? = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val ciKeyAlias: String? = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val ciKeyPassword: String? = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+
+val hasLocalSigning = keystorePropsFile.exists() && !keystoreProps.getProperty("storeFile").isNullOrBlank()
+val hasCiSigning = ciKeystoreFile.exists() &&
+    ciStorePassword != null &&
+    ciKeyAlias != null &&
+    ciKeyPassword != null
+
 android {
     namespace = "com.droidjunkie.multitool"
     compileSdk {
@@ -23,8 +34,8 @@ android {
         applicationId = "com.droidjunkie.multitool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -35,12 +46,17 @@ android {
 
     signingConfigs {
         create("release") {
-            keystoreProps.getProperty("storeFile")?.let {
-                storeFile = rootProject.file(it)
+            if (hasLocalSigning) {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            } else if (hasCiSigning) {
+                storeFile = ciKeystoreFile
+                storePassword = ciStorePassword
+                keyAlias = ciKeyAlias
+                keyPassword = ciKeyPassword
             }
-            storePassword = keystoreProps.getProperty("storePassword")
-            keyAlias = keystoreProps.getProperty("keyAlias")
-            keyPassword = keystoreProps.getProperty("keyPassword")
         }
     }
 
@@ -75,7 +91,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (keystorePropsFile.exists() && keystoreProps.getProperty("storeFile") != null) {
+            if (hasLocalSigning || hasCiSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }

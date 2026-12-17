@@ -13,8 +13,8 @@ body:
     id: app_version
     attributes:
       label: ColdShell Version & Flavor
-      description: Found in Security > App Signing Self-Integrity (e.g., v1.0.0 (100) • GitHub / Obtainium)
-      placeholder: "v1.0.0 (100) — FOSS"
+      description: Found in Security > App Signing Self-Integrity (e.g., v1.0.1 (101) • GitHub / Obtainium)
+      placeholder: "v1.0.1 (101) — FOSS"
     validations:
       required: true
 

@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +57,8 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Timer
@@ -135,7 +139,11 @@ import com.droidjunkie.multitool.data.MultiToolDatabase
 import com.droidjunkie.multitool.data.PreferencesManager
 import com.droidjunkie.multitool.data.ToolDestination
 import com.droidjunkie.multitool.service.QuickTileActions
+import com.droidjunkie.multitool.shell.ShellBackend
 import com.droidjunkie.multitool.shell.UnifiedShellRouter
+import com.droidjunkie.multitool.ui.components.GlobalToolSearchEntry
+import com.droidjunkie.multitool.ui.components.PixelAmber
+import com.droidjunkie.multitool.ui.components.PixelEmerald
 import com.droidjunkie.multitool.ui.nonroot.NonRootWorkbenchScreen
 import com.droidjunkie.multitool.ui.root.RootWorkbenchScreen as UnifiedRootBootWorkbenchScreen
 import com.droidjunkie.multitool.ui.tools.ProfilesAndEncyclopediaScreen
@@ -200,6 +208,8 @@ fun MultiToolApp(
 
     var showModuleGuideSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var searchFocusTrigger by remember { mutableIntStateOf(0) }
+    val routerStatus by UnifiedShellRouter.status.collectAsStateWithLifecycle()
     val showFeatureGuides by remember(context) {
         SetupChecklistStore.observeShowFeatureGuides(context)
     }.collectAsStateWithLifecycle(initialValue = true)
@@ -215,6 +225,29 @@ fun MultiToolApp(
 
     var pendingCrashFile by remember { mutableStateOf<File?>(null) }
     var pendingCrashPreview by remember { mutableStateOf("") }
+    var noEmailFallbackFile by remember { mutableStateOf<File?>(null) }
+
+    val saveLogTxtLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        val src = noEmailFallbackFile
+        if (uri != null && src != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val content = src.readText()
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(content.toByteArray(Charsets.UTF_8))
+                        } != null
+                    }.getOrDefault(false)
+                }
+                noEmailFallbackFile = null
+                scope.launch {
+                    snackbarHostState.showSnackbar(if (ok) "Saved ${src.name} as .txt" else "Failed saving log file")
+                }
+            }
+        }
+    }
 
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
@@ -427,18 +460,9 @@ fun MultiToolApp(
     }
 
     val launchEmailForLog: (File) -> Unit = { logFile ->
-        try {
-            val intent = CrashLogger.buildEmailIntent(logFile)
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(
-                context,
-                "No email client installed. Log saved in Diagnostics & Logs.",
-                Toast.LENGTH_LONG
-            ).show()
-        } catch (e: Exception) {
-            CrashLogger.logError("CrashLogger", "Failed to launch email intent", e)
-            showMessage("Could not open email app: ${e.message}")
+        val launched = CrashLogger.tryLaunchEmailClient(context, logFile)
+        if (!launched) {
+            noEmailFallbackFile = logFile
         }
     }
 
@@ -455,6 +479,14 @@ fun MultiToolApp(
                         currentDestination == ToolDestination.SYSTEM_LAB ||
                         currentDestination == ToolDestination.SETTINGS_SECURITY_HUB
                     val isHome = currentDestination == ToolDestination.HOME
+                    val isDaily = currentDestination == ToolDestination.DAILY_FIELD
+                    val topBarTitle = when (currentDestination) {
+                        ToolDestination.HOME -> commandCenterLabel
+                        ToolDestination.DAILY_FIELD -> "Daily & Field"
+                        ToolDestination.SYSTEM_LAB -> "System & Lab"
+                        ToolDestination.SETTINGS_SECURITY_HUB -> "Security & Settings"
+                        else -> currentDestination.title
+                    }
                     TopAppBar(
                         navigationIcon = {
                             if (!isTopTab) {
@@ -464,93 +496,91 @@ fun MultiToolApp(
                             }
                         },
                         title = {
-                            Column {
-                                Text(
-                                    text = if (isHome) commandCenterLabel else currentDestination.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val testerTag = if (preferences.testerModeEnabled) " • TESTER" else ""
-                                Text(
-                                    text = if (isHome) {
-                                        val osTag = if (hardwareProfile.isGrapheneOS) "GrapheneOS • " else ""
-                                        "${hardwareProfile.deviceDisplayName} • $osTag${hardwareProfile.socFamily.displayName} • v${BuildConfig.VERSION_NAME}$testerTag"
-                                    } else {
-                                        "ColdShell • v${BuildConfig.VERSION_NAME}$testerTag"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (preferences.testerModeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = topBarTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         },
                         actions = {
                             if (isHome) {
-                                IconButton(onClick = { showModuleGuideSheet = true }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                        contentDescription = "Command Center Guide"
-                                    )
+                                val connLabel = when (routerStatus.activeBackend) {
+                                    ShellBackend.ROOT -> "Root Active"
+                                    ShellBackend.LOCAL_ADB -> "ADB Ready"
+                                    ShellBackend.UNPRIVILEGED -> "Offline"
                                 }
-                                IconButton(
-                                    onClick = { navigateTo(ToolDestination.CUSTOMIZATION_STUDIO, customTab = 0) }
+                                val connColor = when (routerStatus.activeBackend) {
+                                    ShellBackend.ROOT -> PixelEmerald
+                                    ShellBackend.LOCAL_ADB -> com.droidjunkie.multitool.ui.theme.ElectricCyan
+                                    ShellBackend.UNPRIVILEGED -> PixelAmber
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = connColor.copy(alpha = 0.14f)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DashboardCustomize,
-                                        contentDescription = "Customization Studio",
-                                        tint = MaterialTheme.colorScheme.primary
+                                    Text(
+                                        text = connLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = connColor,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
-                                IconButton(
-                                    onClick = { navigateTo(ToolDestination.SETTINGS_SECURITY_HUB, setTab = 0) }
+                                IconButton(onClick = { searchFocusTrigger++ }) {
+                                    Icon(Icons.Filled.Search, contentDescription = "Search tools")
+                                }
+                            } else if (isDaily) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = PixelEmerald.copy(alpha = 0.14f)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AdminPanelSettings,
-                                        contentDescription = "Settings & Security Hub",
-                                        tint = MaterialTheme.colorScheme.onSurface
+                                    Text(
+                                        text = "● Offline Ready",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = PixelEmerald,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
-                            } else {
-                                IconButton(onClick = { showModuleGuideSheet = true }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                        contentDescription = "Module Info & Guide"
-                                    )
+                            }
+                            IconButton(onClick = { showModuleGuideSheet = true }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    contentDescription = "Module Guide"
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { showOverflowMenu = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
                                 }
-                                Box {
-                                    IconButton(onClick = { showOverflowMenu = true }) {
-                                        Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
-                                    }
-                                    DropdownMenu(
-                                        expanded = showOverflowMenu,
-                                        onDismissRequest = { showOverflowMenu = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Command Center") },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                navHistory.clear()
-                                                currentDestination = ToolDestination.HOME
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Customization Studio") },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                navigateTo(ToolDestination.CUSTOMIZATION_STUDIO, customTab = 0)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Settings & Security") },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                navigateTo(ToolDestination.SETTINGS_SECURITY_HUB, setTab = 0)
-                                            }
-                                        )
-                                    }
+                                DropdownMenu(
+                                    expanded = showOverflowMenu,
+                                    onDismissRequest = { showOverflowMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Bug Report") },
+                                        leadingIcon = { Icon(Icons.Filled.BugReport, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            navigateTo(ToolDestination.SETTINGS_SECURITY_HUB, setTab = 4)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Appearance & Themes") },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            navigateTo(ToolDestination.CUSTOMIZATION_STUDIO, customTab = 0)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Security & Settings") },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            navigateTo(ToolDestination.SETTINGS_SECURITY_HUB, setTab = 0)
+                                        }
+                                    )
                                 }
                             }
                         },
@@ -626,18 +656,34 @@ fun MultiToolApp(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
+                    val handleGlobalSearchHit: (GlobalToolSearchEntry) -> Unit = { hit ->
+                        when {
+                            hit.nonRootSubTab != null -> {
+                                nonRootSubTab = hit.nonRootSubTab
+                                navigateTo(ToolDestination.NON_ROOT_WORKBENCH)
+                            }
+                            hit.settingsSubTab != null -> {
+                                navigateTo(ToolDestination.SETTINGS_SECURITY_HUB, setTab = hit.settingsSubTab)
+                            }
+                            else -> navigateTo(hit.destination)
+                        }
+                    }
+
                     when (currentDestination) {
                         ToolDestination.HOME -> CommandBentoHome(
                             preferencesManager = preferencesManager,
                             preferences = preferences,
                             hardwareProfile = hardwareProfile,
                             onNavigate = { dest -> navigateTo(dest) },
+                            onSearchNavigate = handleGlobalSearchHit,
                             onShowMessage = showMessage,
-                            onShowUndoableMessage = showUndoableMessage
+                            onShowUndoableMessage = showUndoableMessage,
+                            searchExpandedSignal = searchFocusTrigger
                         )
 
                         ToolDestination.DAILY_FIELD -> DailyFieldHubScreen(
-                            onNavigate = { dest -> navigateTo(dest) }
+                            onNavigate = { dest -> navigateTo(dest) },
+                            onSearchNavigate = handleGlobalSearchHit
                         )
 
                         ToolDestination.SYSTEM_LAB -> SystemLabHubScreen(
@@ -646,7 +692,9 @@ fun MultiToolApp(
                                 nonRootSubTab = tabIdx
                                 navigateTo(ToolDestination.NON_ROOT_WORKBENCH)
                             },
-                            onNavigate = { dest -> navigateTo(dest) }
+                            onNavigate = { dest -> navigateTo(dest) },
+                            onSearchNavigate = handleGlobalSearchHit,
+                            onShowMessage = showMessage
                         )
 
                         ToolDestination.TOOLKIT -> ToolkitDirectoryScreen(
@@ -839,6 +887,7 @@ fun MultiToolApp(
                             },
                             onHardwareRescanned = onHardwareRescanned,
                             onLaunchEmailLog = launchEmailForLog,
+                            onOpenAppearance = { navigateTo(ToolDestination.CUSTOMIZATION_STUDIO, customTab = 0) },
                             onShowMessage = showMessage
                         )
                     }
@@ -854,6 +903,40 @@ fun MultiToolApp(
                         scope.launch { SetupChecklistStore.setShowFeatureGuides(context, enabled) }
                     },
                     onDismiss = { showModuleGuideSheet = false }
+                )
+            }
+
+            // Graceful No-Email-Client Fallback Dialog (Copy to Clipboard or Save as .txt)
+            noEmailFallbackFile?.let { logFile ->
+                AlertDialog(
+                    onDismissRequest = { noEmailFallbackFile = null },
+                    title = { Text("No Email App Installed") },
+                    text = {
+                        Text(
+                            "No mail client was found to send ${logFile.name} to ${CrashLogger.SUPPORT_EMAIL}. Copy the formatted report to your clipboard or save it as a .txt file.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val text = runCatching { logFile.readText() }.getOrDefault(logFile.name)
+                                copyToClipboard(context, "ColdShell Crash Report", text)
+                                noEmailFallbackFile = null
+                                showMessage("Copied crash report to clipboard")
+                            }
+                        ) { Text("Copy to Clipboard") }
+                    },
+                    dismissButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(
+                                onClick = {
+                                    saveLogTxtLauncher.launch(logFile.name)
+                                }
+                            ) { Text("Save as .txt") }
+                            TextButton(onClick = { noEmailFallbackFile = null }) { Text("Close") }
+                        }
+                    }
                 )
             }
 

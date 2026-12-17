@@ -1,4 +1,4 @@
-# ColdShell (`v1.0.0`)
+# ColdShell (`v1.0.1`)
 
 **ColdShell** (formerly *Android Multi Tool*) by **DroidJunkie** is a self-contained, zero-cloud Android privacy, diagnostics, and **Built-In Wireless ADB (`UID 2000`)** workbench. Built in Kotlin and Jetpack Compose (Material 3), ColdShell keeps every file, receipt, 2FA seed, and diagnostic log strictly on-device with zero analytics, zero cloud telemetry, and zero third-party shell managers required.
 
@@ -18,7 +18,7 @@
 ## Privacy, Wireless ADB & BYOF Design
 
 - **Zero-Cloud Privacy Hardening:** `android:allowBackup="false"`, `android:fullBackupContent="false"`, `usesCleartextTraffic="false"`, and `ACCESS_NETWORK_STATE` stripped. All user records live inside private `filesDir` and local Room SQLite (`AMT_VAULT_DB`), with portable **AES-256-GCM + PBKDF2-HMAC-SHA256** `.amtbackup` archives.
-- **Standalone Built-In Wireless ADB (`UID 2000`):** Pure-JVM loopback (`127.0.0.1`) TLS socket and persistent interactive `shell:` engine with silent `NsdManager` discovery triggered only on explicit user tap. Zero Shizuku dependency and zero bundled native `adb` ELF binaries.
+- **Standalone Built-In Wireless ADB (`UID 2000`):** Pure-JVM loopback (`127.0.0.1`) TLS socket and persistent interactive `shell:` engine with silent `NsdManager` discovery and fast loopback port fallback triggered only on explicit user tap. Zero external shell manager dependencies and zero bundled native `adb` ELF binaries.
 - **Automatic Before-Value Snapshots:** Before running `settings put`, `cmd appops set`, or `cmd device_config put` commands, ColdShell automatically captures the previous value locally so **Revert** restores your exact prior state.
 - **Bring-Your-Own-Files (BYOF) & Play Hygiene:** Zero pre-packaged `magiskboot`, `fastboot`, `adb` binaries, kernel images, or flashable ZIPs in `assets/` or `jniLibs/`. `QUERY_ALL_PACKAGES` and `REQUEST_INSTALL_PACKAGES` are omitted from `AndroidManifest.xml`.
 - **GrapheneOS & Hardened Kernel Ready:** Automatically detects GrapheneOS and gracefully renders `Kernel Protected` / `Hardened` / `Sensor Not Present` badges when `sysfs` or `procfs` nodes are restricted.
@@ -41,11 +41,11 @@
 3. Obtainium automatically tracks `ColdShell-v*-arm64.apk` releases from GitHub Releases.
 
 ### Option 2: Direct GitHub APK Release & Signature Verification
-1. Download `ColdShell-v1.0.0-arm64.apk` from the [GitHub Releases](https://github.com/DroidJunkie/ColdShell/releases) page.
+1. Download `ColdShell-v1.0.1-arm64.apk` from the [GitHub Releases](https://github.com/DroidJunkie/ColdShell/releases) page.
 2. Verify the APK signing certificate SHA-256 digest before installing:
 
 ```bash
-apksigner verify --print-certs ColdShell-v1.0.0-arm64.apk
+apksigner verify --print-certs ColdShell-v1.0.1-arm64.apk
 ```
 
 3. After installing, open **Security → App Signing Self-Integrity** inside ColdShell to confirm the live runtime SHA-256 digest and `Release Signed` badge match the published release fingerprint.

@@ -53,7 +53,7 @@ import com.droidjunkie.multitool.ui.theme.TelemetryTypography
 import kotlinx.coroutines.launch
 
 /**
- * Shizuku-style Wireless Debugging Pairing Helper with automatic mDNS port discovery,
+ * Built-In Wireless Debugging Pairing Helper with automatic mDNS port discovery,
  * sticky foreground notification inline RemoteInput reply, and saved-key post-reboot reconnect.
  */
 @Composable

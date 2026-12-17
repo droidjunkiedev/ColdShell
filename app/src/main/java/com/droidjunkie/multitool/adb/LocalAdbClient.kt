@@ -466,15 +466,36 @@ object LocalAdbClient {
             }
         }
 
+        val oemHint = buildReconnectGuidance()
         _state.value = _state.value.copy(
             isConnected = false,
             persistentStreamActive = false,
-            statusMessage = "No active Wireless Debugging daemon found on 127.0.0.1 — enable Wireless Debugging and tap Reconnect."
+            statusMessage = oemHint
         )
-        return LocalAdbExecResult(
-            false,
-            "No active Wireless Debugging daemon found on 127.0.0.1 — toggle Wireless Debugging ON."
-        )
+        return LocalAdbExecResult(false, oemHint)
+    }
+
+    /**
+     * Produces actionable OEM- and API-aware Wireless ADB reconnect guidance for Android 10–13,
+     * Samsung One UI, and OnePlus OxygenOS after Wi-Fi toggles or reboots.
+     */
+    internal fun buildReconnectGuidance(
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        manufacturer: String = Build.MANUFACTURER.orEmpty()
+    ): String {
+        val mfg = manufacturer.lowercase(java.util.Locale.US)
+        return when {
+            sdkInt < Build.VERSION_CODES.R ->
+                "Android 10 does not support on-device Wireless Debugging pairing — enable ADB over TCP (`adb tcpip 5555`) or use Root."
+            mfg.contains("samsung") ->
+                "Wireless ADB disconnected (Samsung One UI rotates the port after Wi-Fi toggle/reboot). Toggle Wireless Debugging OFF -> ON in Developer Options, then tap Re-Sync."
+            mfg.contains("oneplus") || mfg.contains("oppo") || mfg.contains("realme") ->
+                "Wireless ADB disconnected (OxygenOS/ColorOS pauses adbd on Wi-Fi drop). Enable 'Disable Permission Monitoring' & toggle Wireless Debugging ON, then tap Re-Sync."
+            sdkInt <= Build.VERSION_CODES.TIRAMISU ->
+                "No active Wireless Debugging port on 127.0.0.1 (Android 11–13). Verify Wi-Fi is connected, toggle Wireless Debugging ON, then tap Re-Sync."
+            else ->
+                "No active Wireless Debugging daemon found on 127.0.0.1 — ensure Wireless Debugging is ON and tap Re-Sync."
+        }
     }
 
     fun disconnectPersistentShell() {

@@ -9,10 +9,11 @@
     <string name="tile_alert_catcher">Alert Catcher</string>
     <string name="tile_custom_action">Quick Workbench Action</string>
     <string name="tile_selinux_toggle" translatable="false">SELinux Toggle</string>
-    <string name="tile_fast_animations" translatable="false">0.75x / 1.0x Speed</string>
+    <string name="tile_fast_animations" translatable="false">0.5x / 1.0x Speed</string>
     <string name="tile_caffeine" translatable="false">Caffeine</string>
     <string name="tile_wireless_adb" translatable="false">ColdShell Wireless ADB</string>
     <string name="tile_force_deep_doze" translatable="false">Force Deep Doze</string>
+    <string name="tile_clean_clipboard" translatable="false">Clean Clipboard</string>
     <string name="tile_systemless_hosts" translatable="false">Systemless Hosts</string>
     <string name="widget_catcher_description">Toggle the offline Notification Alert Catcher directly from your home screen.</string>
     <string name="widget_telemetry_desc" translatable="false">Live offline battery, temperature, storage, and SoC telemetry card.</string>

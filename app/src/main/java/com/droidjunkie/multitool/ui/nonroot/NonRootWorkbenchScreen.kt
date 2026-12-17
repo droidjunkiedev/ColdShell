@@ -307,13 +307,13 @@ fun NonRootWorkbenchScreen(
         }
     }
 
-    val deckTitles = listOf(
-        "UI & Display",
-        "Debloat & Pkg",
-        "Battery & AppOps",
+    val sectionTitles = listOf(
+        "Display & Motion",
+        "Apps & Debloat",
+        "Battery & Background",
         "Privacy & DNS",
-        "Diag & Macros",
-        "Flags & Menus"
+        "Logs & Macros",
+        "Hidden Menus & Flags"
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -322,7 +322,7 @@ fun NonRootWorkbenchScreen(
             edgePadding = 12.dp,
             containerColor = MaterialTheme.colorScheme.background
         ) {
-            deckTitles.forEachIndexed { index, title ->
+            sectionTitles.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedDeck == index,
                     onClick = { selectedDeck = index },
@@ -473,6 +473,50 @@ fun NonRootWorkbenchScreen(
                                             selectedHz = hz
                                         },
                                         label = { Text("${hz}Hz", style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "display_per_app_hz") {
+                        var perAppPkg by rememberSaveable { mutableStateOf("com.google.android.youtube") }
+                        var perAppFps by rememberSaveable { mutableIntStateOf(60) }
+                        var perAppScale by rememberSaveable { mutableStateOf("1.0") }
+                        val pkgClean = perAppPkg.trim().ifBlank { "com.google.android.youtube" }
+                        val perAppCmd = "cmd device_config put game_overlay $pkgClean mode=2,fps=$perAppFps,downscaleFactor=$perAppScale && cmd game set --mode battery --fps $perAppFps $pkgClean"
+                        val perAppRev = "cmd device_config delete game_overlay $pkgClean && cmd game set --mode standard $pkgClean"
+
+                        CommandTweakCard(
+                            title = "Per-App Refresh & Resolution Profile",
+                            beginnerHint = "Drops a single app to 60Hz (or 0.8x render scale) while keeping your system UI at 120Hz via ADB Game Overlay.",
+                            riskLevel = RiskLevel.SAFE,
+                            command = perAppCmd,
+                            priorSummary = snapshots["device_config:game_overlay:$pkgClean"]?.priorValue,
+                            onRun = { runWithSnapshot("Per-App ${perAppFps}Hz ($pkgClean)", perAppCmd, perAppRev) },
+                            onRevert = { revertCommand("Per-App Profile", perAppCmd, perAppRev) },
+                            onCopy = { copyToClipboard(context, perAppCmd, onShowMessage) }
+                        ) {
+                            OutlinedTextField(
+                                value = perAppPkg,
+                                onValueChange = { perAppPkg = it },
+                                label = { Text("Target App Package") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(60 to "60 Hz", 90 to "90 Hz", 120 to "120 Hz").forEach { (fps, lbl) ->
+                                    FilterChip(
+                                        selected = perAppFps == fps,
+                                        onClick = { perAppFps = fps },
+                                        label = { Text(lbl, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                                listOf("1.0" to "Native 1.0x", "0.8" to "0.8x Scale", "0.7" to "0.7x Scale").forEach { (sc, lbl) ->
+                                    FilterChip(
+                                        selected = perAppScale == sc,
+                                        onClick = { perAppScale = sc },
+                                        label = { Text(lbl, style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
                             }
@@ -1093,17 +1137,82 @@ fun NonRootWorkbenchScreen(
                     }
 
                     item(key = "deck2_cache_trim") {
-                        val cmd = "pm trim-caches 999999999999"
-                        CommandTweakCard(
-                            title = "System-Wide Cache Trim",
-                            beginnerHint = "Asks Android's PackageManager to reclaim temporary caches across all apps without erasing user logins or data.",
-                            riskLevel = RiskLevel.SAFE,
-                            command = cmd,
-                            priorSummary = null,
-                            onRun = { runWithSnapshot("Cache Trim", cmd) },
-                            onRevert = null,
-                            onCopy = { copyToClipboard(context, cmd, onShowMessage) }
-                        )
+                        var topCacheReport by remember { mutableStateOf<List<String>>(emptyList()) }
+                        val trimCmd = "pm trim-caches 999999999999"
+                        val bgKillCmd = "am kill-all"
+
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("RAM & Storage Reclaimer", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    RiskLevelBadge(RiskLevel.SAFE)
+                                }
+                                Text(
+                                    "Reclaims temporary app caches (`pm trim-caches`), lists top storage/cache hogs, and cleanly releases idle background processes (`am kill-all`).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Button(onClick = { runWithSnapshot("Trim App Caches", trimCmd) }) {
+                                        Text("Trim Caches", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    FilledTonalButton(onClick = { runWithSnapshot("Clean Background RAM", bgKillCmd) }) {
+                                        Text("Clean Background", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = UnifiedShellRouter.execute(context, "dumpsys diskstats")
+                                                val parsed = res.output.lines()
+                                                    .filter {
+                                                        it.contains("Cache", ignoreCase = true) ||
+                                                            it.contains("App Size", ignoreCase = true) ||
+                                                            it.contains("Package Names", ignoreCase = true) ||
+                                                            it.contains("Free:", ignoreCase = true)
+                                                    }
+                                                    .take(8)
+                                                topCacheReport = if (parsed.isNotEmpty()) parsed else listOf(res.output.take(180))
+                                                appendLog("> dumpsys diskstats (${parsed.size} summary lines)")
+                                            }
+                                        }
+                                    ) { Text("Scan Cache Hogs", style = MaterialTheme.typography.labelSmall) }
+                                }
+                                if (topCacheReport.isNotEmpty()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF05070A),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            topCacheReport.forEach { line ->
+                                                Text(line.trim(), style = TelemetryTypography.metricSmall, color = ElectricCyan)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (removedVault.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val (_, revMsg) = OemDebloatManager.revertLastSnapshot(context)
+                                                removedVault = OemDebloatManager.listRemovedVault(context)
+                                                appendLog("> Restore Disabled List: $revMsg")
+                                                onShowMessage(revMsg)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("1-Tap Restore Last Disabled Snapshot (${removedVault.size} in Vault)") }
+                                }
+                            }
+                        }
                     }
 
                     item(key = "deck2_single_cache_art_apk") {

@@ -1,0 +1,82 @@
+name: Release ColdShell APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag name (e.g. v1.0.2) when running manually'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > app/release.jks
+
+      - name: Build signed FOSS release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleFossRelease
+
+      - name: Stage versioned release APK
+        id: stage_apk
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG_NAME="${{ inputs.release_tag }}"
+          fi
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          SIGNED_APK="app/build/outputs/apk/foss/release/app-foss-release.apk"
+          if [ ! -f "$SIGNED_APK" ]; then
+            echo "ERROR: Expected signed APK not found at $SIGNED_APK"
+            ls -la app/build/outputs/apk/foss/release/
+            exit 1
+          fi
+          OUT_APK="app/build/outputs/apk/foss/release/ColdShell-${TAG_NAME}-arm64.apk"
+          cp "$SIGNED_APK" "$OUT_APK"
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.stage_apk.outputs.tag_name }}
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/foss/release/ColdShell-*.apk
+            app/build/outputs/apk/foss/release/ColdShell-*.apk.sha256
+
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f app/release.jks

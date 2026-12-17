@@ -1,10 +1,13 @@
 package com.droidjunkie.multitool.core
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.droidjunkie.multitool.BuildConfig
+import com.droidjunkie.multitool.shell.ShellBackend
+import com.droidjunkie.multitool.shell.UnifiedShellRouter
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -121,16 +124,57 @@ object CrashLogger {
         return deleted
     }
 
+    fun buildDeviceHeader(modeLabel: String = resolveCurrentModeLabel()): String {
+        val mfg = Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Android"
+        val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Device"
+        val rel = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "Unknown"
+        return "ColdShell v$APP_VERSION | $mfg $model | Android $rel (API ${Build.VERSION.SDK_INT}) | Mode: $modeLabel"
+    }
+
+    fun resolveCurrentModeLabel(): String = when (UnifiedShellRouter.status.value.activeBackend) {
+        ShellBackend.ROOT -> "Root"
+        ShellBackend.LOCAL_ADB -> "ADB"
+        ShellBackend.UNPRIVILEGED -> "Offline"
+    }
+
     fun buildEmailIntent(logFile: File): Intent {
         val subject = "[ColdShell Bug] ${logFile.nameWithoutExtension}"
         val rawBody = runCatching { logFile.readText() }
             .getOrDefault("Unable to read log file: ${logFile.name}")
-        val safeBody = formatBodyForEmail(rawBody)
+        val prefixed = if (rawBody.startsWith("ColdShell v")) {
+            rawBody
+        } else {
+            "${buildDeviceHeader()}\n\n$rawBody"
+        }
+        val safeBody = formatBodyForEmail(prefixed)
         val mailtoUri = Uri.parse(
             "mailto:$SUPPORT_EMAIL?subject=${Uri.encode(subject)}&body=${Uri.encode(safeBody)}"
         )
         return Intent(Intent.ACTION_SENDTO).apply {
             data = mailtoUri
+        }
+    }
+
+    /**
+     * Attempts to launch an email client for [logFile]. Returns `true` if a mail client handled
+     * the intent, or `false` when no email app is installed so the UI can show Copy / Save .txt fallback.
+     */
+    fun tryLaunchEmailClient(context: Context, logFile: File): Boolean {
+        val intent = buildEmailIntent(logFile).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            val resolved = intent.resolveActivity(context.packageManager)
+            if (resolved == null) {
+                false
+            } else {
+                context.startActivity(intent)
+                true
+            }
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -158,6 +202,7 @@ object CrashLogger {
 
         val exceptionType = throwable?.javaClass?.name ?: "None"
         return buildString {
+            appendLine(buildDeviceHeader())
             appendLine("=== ColdShell Flight Recorder ===")
             appendLine("App Version: $APP_VERSION")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")

@@ -1,6 +1,5 @@
 package com.droidjunkie.multitool.ui.nonroot
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,15 +20,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.droidjunkie.multitool.adb.LocalAdbClient
 import com.droidjunkie.multitool.core.CommandSnapshotEntry
 import com.droidjunkie.multitool.core.CommandSnapshotStore
@@ -58,7 +65,9 @@ import com.droidjunkie.multitool.core.CrashLogger
 import com.droidjunkie.multitool.core.DeviceConfigFlagEntry
 import com.droidjunkie.multitool.core.ExportedDiagnosticActivity
 import com.droidjunkie.multitool.core.FeatureFlagsAndDeviceConfigEngine
+import com.droidjunkie.multitool.core.LogcatReader
 import com.droidjunkie.multitool.core.RiskLevel
+import com.droidjunkie.multitool.shell.ShellBackend
 import com.droidjunkie.multitool.shell.UnifiedShellRouter
 import com.droidjunkie.multitool.ui.components.OledConsoleBox
 import com.droidjunkie.multitool.ui.components.RiskLevelBadge
@@ -88,8 +97,13 @@ fun WirelessAdbDiagnosticsMacrosDeck(
     // Live filtered logcat state
     var logcatFilter by rememberSaveable { mutableStateOf("*:E") }
     var logcatOutput by remember { mutableStateOf("") }
+    var logcatPulling by remember { mutableStateOf(false) }
+    var logcatPaused by remember { mutableStateOf(false) }
+    var logcatSource by remember { mutableStateOf("App-only") }
+    var logcatUpdatedAt by remember { mutableStateOf("—") }
+    val snapshots by CommandSnapshotStore.snapshots.collectAsStateWithLifecycle()
     val logcatLines = remember(logcatOutput) {
-        logcatOutput.lines().filter { it.isNotBlank() }.takeLast(120)
+        logcatOutput.lines().filter { it.isNotBlank() }.takeLast(200)
     }
 
     // Formatted dumpsys inspector state
@@ -148,11 +162,10 @@ fun WirelessAdbDiagnosticsMacrosDeck(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Live Filtered Logcat Viewer
+        // 0. Safe Undo Last Command & Rollback History
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, DeckHairline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,11 +174,105 @@ fun WirelessAdbDiagnosticsMacrosDeck(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Live Filtered Logcat Viewer", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    RiskLevelBadge(RiskLevel.SAFE)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.History, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(18.dp))
+                        Text("Undo Last Command & Rollback History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    StatusPill(text = "${snapshots.size} Saved", color = if (snapshots.isNotEmpty()) BadgeVerified else BadgeHardened)
+                }
+                val sortedSnapshots = remember(snapshots) {
+                    snapshots.values.sortedByDescending { it.capturedAtMs }
+                }
+                val latestEntry = sortedSnapshots.firstOrNull()
+                if (latestEntry == null) {
+                    Text(
+                        "No ADB tweaks captured yet. ColdShell automatically snapshots previous values before modifying system settings, AppOps, or DeviceConfig flags.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val res = CommandSnapshotStore.revertSnapshotKey(context, latestEntry.snapshotKey)
+                                onAppendLog("> [UNDO] ${latestEntry.targetKeyOrOp} -> ${latestEntry.priorValue}\n${res.output}")
+                                onShowMessage(if (res.success) "Reverted ${latestEntry.targetKeyOrOp}" else res.output)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Undo Last: ${latestEntry.targetKeyOrOp} -> ${latestEntry.priorValue}", maxLines = 1)
+                    }
+                    sortedSnapshots.take(5).forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(entry.targetKeyOrOp, style = TelemetryTypography.metricSmall, fontWeight = FontWeight.SemiBold)
+                                Text("Prior: ${entry.priorValue} (${entry.namespaceOrPackage})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val res = CommandSnapshotStore.revertSnapshotKey(context, entry.snapshotKey)
+                                        onAppendLog("> [REVERT] ${entry.targetKeyOrOp}\n${res.output}")
+                                        onShowMessage(if (res.success) "Reverted ${entry.targetKeyOrOp}" else res.output)
+                                    }
+                                }
+                            ) { Text("Revert", style = MaterialTheme.typography.labelSmall) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1. Live Filtered Logcat Viewer
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Live Filterable Logcat Viewer", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { logcatPaused = !logcatPaused }, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = if (logcatPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                contentDescription = if (logcatPaused) "Resume auto-scroll" else "Pause",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val text = "${CrashLogger.buildDeviceHeader()}\n\n$logcatOutput"
+                                copyToClipboard(context, text, onShowMessage)
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy logcat", modifier = Modifier.size(16.dp))
+                        }
+                        IconButton(
+                            onClick = {
+                                logcatOutput = ""
+                                onShowMessage("Cleared logcat view")
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear logcat", modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
                 Text(
-                    "Captures crash stack traces (`*:E`) or package/tag logs over the persistent Wireless ADB stream. Export to `.txt` or email directly to support.",
+                    "Pulls bounded `-d -t 200` logs through Wireless ADB or Root (falling back to app-only logs offline). Export `.txt` or email to support.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,7 +282,7 @@ fun WirelessAdbDiagnosticsMacrosDeck(
                         "*:E" to "Crash Logs (*:E)",
                         "AndroidRuntime:E *:S" to "Java Crashes",
                         "ActivityManager:I *:S" to "App Launches",
-                        "com.droidjunkie.multitool" to "AMT Logs"
+                        "com.droidjunkie.multitool" to "ColdShell Logs"
                     ).forEach { (spec, lbl) ->
                         FilterChip(
                             selected = logcatFilter == spec,
@@ -195,36 +302,52 @@ fun WirelessAdbDiagnosticsMacrosDeck(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        enabled = !logcatPulling,
                         onClick = {
                             scope.launch {
+                                logcatPaused = false
+                                logcatPulling = true
                                 val f = logcatFilter.trim()
-                                val res = if (f.contains('.') && !f.contains(':')) {
-                                    UnifiedShellRouter.execute(context, "logcat -d -t 250 | grep -F $f")
-                                } else {
-                                    val local = LocalAdbClient.captureFilteredLogcat(context, f, 250)
-                                    if (local.success) {
-                                        com.droidjunkie.multitool.shell.ShellRouteResult(
-                                            true, true, com.droidjunkie.multitool.shell.ShellBackend.LOCAL_ADB, "logcat -d $f", local.output
-                                        )
+                                val backend = UnifiedShellRouter.probe(context).activeBackend
+                                if (backend == ShellBackend.ROOT || backend == ShellBackend.LOCAL_ADB) {
+                                    val cmd = if (f.contains('.') && !f.contains(':')) {
+                                        "logcat -d -t 200 | grep -F $f"
                                     } else {
-                                        UnifiedShellRouter.execute(context, "logcat -d -t 250 $f")
+                                        "logcat -d -t 200 $f"
                                     }
+                                    val res = UnifiedShellRouter.execute(context, cmd)
+                                    if (res.success && res.output.isNotBlank()) {
+                                        logcatOutput = res.output.lines().takeLast(200).joinToString("\n")
+                                        logcatSource = if (res.backendUsed == ShellBackend.ROOT) "Root" else "ADB"
+                                    } else {
+                                        val fallback = LogcatReader.readRecentLogs(maxLines = 200, minLevel = "I", filterText = f)
+                                        logcatOutput = fallback.joinToString("\n")
+                                        logcatSource = "App-only"
+                                    }
+                                } else {
+                                    val fallback = LogcatReader.readRecentLogs(maxLines = 200, minLevel = "I", filterText = f)
+                                    logcatOutput = fallback.joinToString("\n")
+                                    logcatSource = "App-only"
                                 }
-                                logcatOutput = res.output
-                                onAppendLog("> logcat ($f): ${res.output.lines().size} lines")
-                                if (!res.success) onShowMessage("Connect Wireless ADB to capture full system logcat")
+                                logcatUpdatedAt = java.text.SimpleDateFormat("HH:mm:ss", Locale.US).format(java.util.Date())
+                                logcatPulling = false
+                                onAppendLog("> logcat ($f): ${logcatOutput.lines().size} lines [$logcatSource]")
                             }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Filled.BugReport, contentDescription = null, modifier = Modifier.size(15.dp))
+                        if (logcatPulling) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.BugReport, contentDescription = null, modifier = Modifier.size(15.dp))
+                        }
                         Spacer(Modifier.width(4.dp))
-                        Text("Capture", style = MaterialTheme.typography.labelSmall)
+                        Text("Pull", style = MaterialTheme.typography.labelSmall)
                     }
 
                     OutlinedButton(
                         enabled = logcatOutput.isNotBlank(),
-                        onClick = { logcatExportLauncher.launch("amt_logcat_${System.currentTimeMillis()}.txt") }
+                        onClick = { logcatExportLauncher.launch("coldshell_logcat_${System.currentTimeMillis()}.txt") }
                     ) {
                         Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
@@ -234,15 +357,14 @@ fun WirelessAdbDiagnosticsMacrosDeck(
                     OutlinedButton(
                         enabled = logcatOutput.isNotBlank(),
                         onClick = {
-                            runCatching {
-                                val dir = File(context.filesDir, "logs").apply { mkdirs() }
-                                val tmp = File(dir, "logcat_${System.currentTimeMillis()}.txt").apply {
-                                    writeText(logcatOutput.take(18_000))
-                                }
-                                val intent = CrashLogger.buildEmailIntent(tmp)
-                                context.startActivity(Intent.createChooser(intent, "Send Logcat to ${CrashLogger.SUPPORT_EMAIL}"))
-                            }.onFailure {
-                                onShowMessage("No email app available to send to ${CrashLogger.SUPPORT_EMAIL}")
+                            val dir = File(context.filesDir, "logs").apply { mkdirs() }
+                            val tmp = File(dir, "logcat_${System.currentTimeMillis()}.txt").apply {
+                                writeText("${CrashLogger.buildDeviceHeader()}\n\n${logcatOutput.take(18_000)}")
+                            }
+                            val sent = CrashLogger.tryLaunchEmailClient(context, tmp)
+                            if (!sent) {
+                                copyToClipboard(context, tmp.readText(), onShowMessage)
+                                onShowMessage("No email app installed — copied formatted logcat to clipboard (or tap .txt to save)")
                             }
                         }
                     ) {
@@ -252,10 +374,17 @@ fun WirelessAdbDiagnosticsMacrosDeck(
                     }
                 }
 
+                Text(
+                    text = "Updated $logcatUpdatedAt · ${logcatLines.size} lines · $logcatSource" +
+                        if (logcatPaused) " · Paused" else " · Auto-scroll",
+                    style = TelemetryTypography.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 OledConsoleBox(
                     logs = logcatLines,
                     title = "FILTERED LOGCAT ($logcatFilter)",
-                    emptyPlaceholder = "> Tap Capture to read filtered system logs."
+                    emptyPlaceholder = "> Tap Pull to read filtered system or app logs."
                 )
             }
         }

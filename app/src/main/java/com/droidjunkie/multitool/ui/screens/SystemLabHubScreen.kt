@@ -1,11 +1,7 @@
 package com.droidjunkie.multitool.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,340 +9,356 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.droidjunkie.multitool.BuildConfig
+import com.droidjunkie.multitool.adb.LocalAdbClient
+import com.droidjunkie.multitool.adb.WirelessAdbPairingDialog
 import com.droidjunkie.multitool.core.DeviceHardwareProfile
 import com.droidjunkie.multitool.core.HomeTelemetryPoller
-import com.droidjunkie.multitool.core.SectionCollapseStore
 import com.droidjunkie.multitool.data.ToolDestination
-import com.droidjunkie.multitool.ui.components.StatusPill
-import com.droidjunkie.multitool.ui.theme.BadgeHardened
-import com.droidjunkie.multitool.ui.theme.BadgeVerified
+import com.droidjunkie.multitool.shell.ShellBackend
+import com.droidjunkie.multitool.shell.UnifiedShellRouter
+import com.droidjunkie.multitool.ui.components.GlobalToolSearchEntry
+import com.droidjunkie.multitool.ui.components.GlobalToolSearchRegistry
+import com.droidjunkie.multitool.ui.components.PixelAmber
+import com.droidjunkie.multitool.ui.components.PixelBlue
+import com.droidjunkie.multitool.ui.components.PixelEmerald
+import com.droidjunkie.multitool.ui.components.PixelFlatToolRow
+import com.droidjunkie.multitool.ui.components.PixelGlobalSearchBar
+import com.droidjunkie.multitool.ui.components.PixelIndigo
+import com.droidjunkie.multitool.ui.components.PixelOrange
+import com.droidjunkie.multitool.ui.components.PixelPurple
+import com.droidjunkie.multitool.ui.components.PixelRose
+import com.droidjunkie.multitool.ui.components.PixelSectionHeader
+import com.droidjunkie.multitool.ui.components.PixelTeal
+import com.droidjunkie.multitool.ui.components.PixelTelemetryPill
+import com.droidjunkie.multitool.ui.components.PixelUnlockBanner
 import com.droidjunkie.multitool.ui.theme.ElectricCyan
-import com.droidjunkie.multitool.ui.theme.TelemetryTypography
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val LabHairline = Color(0xFF1E1E24)
-
-private data class LabActionItem(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val onClick: () -> Unit
-)
-
-/**
- * Tab 3: System & Lab (Engineering, Non-Root & Diagnostics)
- * Pinned Live Telemetry Strip + 3 DataStore-persisted collapsible sections:
- * A. Wireless ADB Command Console & Workbench (First — zero-dependency UID 2000)
- * B. Hardware, Radio & Diagnostics (Read-Only Telemetry)
- * C. Root, Kernel & Boot (Root-Gated & Bring-Your-Own-Files)
- */
 @Composable
 fun SystemLabHubScreen(
     hardwareProfile: DeviceHardwareProfile,
     onOpenNonRootTab: (Int) -> Unit,
-    onNavigate: (ToolDestination) -> Unit
+    onNavigate: (ToolDestination) -> Unit,
+    onSearchNavigate: (GlobalToolSearchEntry) -> Unit = { hit ->
+        val nr = hit.nonRootSubTab
+        if (nr != null) onOpenNonRootTab(nr) else onNavigate(hit.destination)
+    },
+    onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val telemetry by HomeTelemetryPoller.state.collectAsStateWithLifecycle()
+    val routerStatus by UnifiedShellRouter.status.collectAsStateWithLifecycle()
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { HomeTelemetryPoller.start(context) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showPairingDialog by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        HomeTelemetryPoller.start(context)
+        scope.launch { UnifiedShellRouter.probe(context) }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { HomeTelemetryPoller.stop() }
     DisposableEffect(Unit) {
         HomeTelemetryPoller.start(context)
+        scope.launch { UnifiedShellRouter.probe(context) }
         onDispose { }
     }
 
-    val nonRootExpanded by remember(context) {
-        SectionCollapseStore.observeSectionExpanded(context, SectionCollapseStore.SEC_WIRELESS_ADB, true)
-    }.collectAsStateWithLifecycle(initialValue = true)
-
-    val hardwareExpanded by remember(context) {
-        SectionCollapseStore.observeSectionExpanded(context, SectionCollapseStore.SEC_HARDWARE_RADIO, true)
-    }.collectAsStateWithLifecycle(initialValue = true)
-
-    val rootExpanded by remember(context) {
-        SectionCollapseStore.observeSectionExpanded(context, SectionCollapseStore.SEC_ROOT_KERNEL, false)
-    }.collectAsStateWithLifecycle(initialValue = false)
-
     val batt = telemetry.battery
     val cpuLabel = if (telemetry.topCpuMhz > 0) "${telemetry.topCpuMhz} MHz" else "Protected"
-    val ramLabel = if (telemetry.totalRamMb > 0) "${telemetry.usedRamMb}/${telemetry.totalRamMb} MB" else "—"
+    val displayLabel = "${hardwareProfile.maxRefreshRateHz.toInt()} Hz"
+    val battTempLabel = String.format(Locale.US, "%.1f°C", batt.tempCelsius)
+    val ramLabel = if (telemetry.totalRamMb > 0L) {
+        val usedGb = telemetry.usedRamMb / 1024f
+        val totalGb = telemetry.totalRamMb / 1024f
+        String.format(Locale.US, "%.1f / %.1f GB", usedGb, totalGb)
+    } else {
+        "—"
+    }
+
+    val searchHits = remember(searchQuery) { GlobalToolSearchRegistry.search(searchQuery) }
+    val isConnected = routerStatus.activeBackend != ShellBackend.UNPRIVILEGED
+    val statusPillText = when (routerStatus.activeBackend) {
+        ShellBackend.ROOT -> "Root Active"
+        ShellBackend.LOCAL_ADB -> "ADB Active"
+        ShellBackend.UNPRIVILEGED -> "Offline"
+    }
+    val statusPillColor = when (routerStatus.activeBackend) {
+        ShellBackend.ROOT -> PixelEmerald
+        ShellBackend.LOCAL_ADB -> ElectricCyan
+        ShellBackend.UNPRIVILEGED -> PixelAmber
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Pinned Compact Live Telemetry Strip
-        item(key = "live_telemetry_strip") {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, LabHairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TelemetryMiniMetric("CPU PEAK", cpuLabel, ElectricCyan)
-                    TelemetryMiniMetric("DISPLAY", "${hardwareProfile.maxRefreshRateHz.toInt()} Hz", BadgeVerified)
-                    TelemetryMiniMetric("BATTERY", String.format(Locale.US, "%dmA %.1f°C", batt.currentMa.toInt(), batt.tempCelsius), MaterialTheme.colorScheme.primary)
-                    TelemetryMiniMetric("RAM", ramLabel, MaterialTheme.colorScheme.onSurface)
-                }
-            }
-        }
-
-        // Section A: Wireless ADB Command Console & Workbench (First)
-        item(key = "section_nonroot") {
-            LabCollapsibleSection(
-                title = "Wireless ADB Command Console & Workbench",
-                badgeText = "Zero-Dependency UID 2000 • 6 Decks",
-                badgeColor = BadgeVerified,
-                expanded = nonRootExpanded,
-                onToggle = {
-                    scope.launch {
-                        SectionCollapseStore.setSectionExpanded(context, SectionCollapseStore.SEC_WIRELESS_ADB, !nonRootExpanded)
-                    }
-                },
-                items = listOf(
-                    LabActionItem(
-                        "Deck 1: UI, Display & Speed",
-                        "0.0x–1.0x animations, 60–144Hz lock, 15s DPI/resolution guard, status bar blacklist & force dark",
-                        Icons.Filled.Speed
-                    ) { onOpenNonRootTab(0) },
-                    LabActionItem(
-                        "Deck 2: App Debloater & Package Manager",
-                        "OEM presets, Disable/Uninstall/Restore/Suspend, cache trim, ART speed-profile & split-APK export",
-                        Icons.Filled.CleaningServices
-                    ) { onOpenNonRootTab(1) },
-                    LabActionItem(
-                        "Deck 3: Battery, Doze & Background AppOps",
-                        "Force/Unforce Doze, AppOps wakelock silencer, Standby buckets, Game Mode & max cached processes",
-                        Icons.Filled.BatteryChargingFull
-                    ) { onOpenNonRootTab(2) },
-                    LabActionItem(
-                        "Deck 4: Privacy, Private DNS & Permissions",
-                        "Cloudflare/Quad9/Mullvad/AdGuard DNS, Wi-Fi/BLE scan kill-switches, pm grant & Restricted Settings",
-                        Icons.Filled.Dns
-                    ) { onOpenNonRootTab(3) },
-                    LabActionItem(
-                        "Deck 5: Live Diagnostics, Logcat & Shell Macros",
-                        "Filtered logcat export/email, dumpsys battery/thermal/meminfo & multi-line .amtprofile Macro Runner",
-                        Icons.Filled.Storage
-                    ) { onOpenNonRootTab(4) },
-                    LabActionItem(
-                        "Deck 6: Feature Flags & Hidden System Menus",
-                        "Freeform/Desktop/Predictive Back, SystemUI Tuner, *#*#4636#*#*, OEM scanner & DeviceConfig GMS Lock",
-                        Icons.Filled.Flag
-                    ) { onOpenNonRootTab(5) }
+        item(key = "sys_global_search") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PixelGlobalSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search DNS, cache, DPI, EXIF, logcat…"
                 )
-            )
-        }
-
-        // Section B: Hardware, Radio & Diagnostics (Read-Only Telemetry)
-        item(key = "section_hardware") {
-            LabCollapsibleSection(
-                title = "Hardware, Radio & Diagnostics",
-                badgeText = "Read-Only Telemetry",
-                badgeColor = ElectricCyan,
-                expanded = hardwareExpanded,
-                onToggle = {
-                    scope.launch {
-                        SectionCollapseStore.setSectionExpanded(context, SectionCollapseStore.SEC_HARDWARE_RADIO, !hardwareExpanded)
-                    }
-                },
-                items = listOf(
-                    LabActionItem(
-                        "CPU, Display & Sensors",
-                        "SoC topology, display/HDR capabilities, OLED uniformity & raw sensor readouts",
-                        Icons.Filled.DeveloperBoard
-                    ) { onNavigate(ToolDestination.HARDWARE_SENSORS) },
-                    LabActionItem(
-                        "Network & Cellular Lab",
-                        "Wi-Fi 6E/7 congestion, 5G NR / LTE band info, local ping/DNS & Permission Auditor",
-                        Icons.Filled.Router
-                    ) { onNavigate(ToolDestination.NETWORK_DEV_LAB) },
-                    LabActionItem(
-                        "Field Reference & OBD-II",
-                        "Hardware pinouts, 12V wire gauges & offline OBD-II diagnostic tables",
-                        Icons.AutoMirrored.Filled.MenuBook
-                    ) { onNavigate(ToolDestination.FIELD_REFERENCE) }
-                )
-            )
-        }
-
-        // Section C: Root, Kernel & Boot (Root-Gated & Bring-Your-Own-Files)
-        item(key = "section_root") {
-            val rootItems = buildList {
-                if (hardwareProfile.isGoogleTensor) {
-                    add(
-                        LabActionItem(
-                            "Pixel & Tensor Lab",
-                            "Tensor thermal ceilings, charging bypass/guard & hardware-specific controls",
-                            Icons.Filled.Memory
-                        ) { onNavigate(ToolDestination.PIXEL_TENSOR_LAB) }
-                    )
-                }
-                add(
-                    LabActionItem(
-                        "Kernel & Module Workbench",
-                        if (com.droidjunkie.multitool.BuildConfig.ENABLE_FULL_ROOT_FLASHING) {
-                            "Magisk/KernelSU module manager, CPU/GPU governors, ZRAM/I/O & service.d scripts"
-                        } else {
-                            "Read-only kernel telemetry, CPU/GPU governors & hardware inspection"
-                        },
-                        Icons.Filled.Terminal
-                    ) { onNavigate(ToolDestination.ROOT_WORKBENCH) }
-                )
-                if (com.droidjunkie.multitool.BuildConfig.ENABLE_FULL_ROOT_FLASHING) {
-                    add(
-                        LabActionItem(
-                            "USB-C OTG Rescue",
-                            "Phone-to-phone ADB & Fastboot recovery bridge over USB-C OTG",
-                            Icons.Filled.Usb
-                        ) { onNavigate(ToolDestination.USB_OTG_RESCUE) }
-                    )
-                }
-            }
-            LabCollapsibleSection(
-                title = "Root, Kernel & Boot",
-                badgeText = "Root-Gated • BYOF",
-                badgeColor = BadgeHardened,
-                expanded = rootExpanded,
-                onToggle = {
-                    scope.launch {
-                        SectionCollapseStore.setSectionExpanded(context, SectionCollapseStore.SEC_ROOT_KERNEL, !rootExpanded)
-                    }
-                },
-                items = rootItems
-            )
-        }
-
-        item { Spacer(Modifier.height(12.dp)) }
-    }
-}
-
-@Composable
-private fun TelemetryMiniMetric(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.Start) {
-        Text(label, style = TelemetryTypography.metricSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        Text(value, style = TelemetryTypography.metricSmall, color = color, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun LabCollapsibleSection(
-    title: String,
-    badgeText: String,
-    badgeColor: Color,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    items: List<LabActionItem>
-) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, LabHairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    StatusPill(text = badgeText, color = badgeColor)
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = "Toggle $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items.forEach { item ->
-                        Surface(
-                            onClick = item.onClick,
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(0.75.dp, LabHairline),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(badgeColor.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(item.icon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(20.dp))
+                AnimatedVisibility(visible = searchHits.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        searchHits.forEach { hit ->
+                            PixelFlatToolRow(
+                                title = hit.title,
+                                subtitle = hit.subtitle,
+                                icon = Icons.Filled.Tune,
+                                badgeColor = ElectricCyan,
+                                onClick = {
+                                    searchQuery = ""
+                                    onSearchNavigate(hit)
                                 }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                            )
                         }
                     }
                 }
             }
         }
+
+        if (!isConnected) {
+            item(key = "sys_unlock_banner") {
+                PixelUnlockBanner(
+                    onConnect = { showPairingDialog = true },
+                    onResync = {
+                        scope.launch {
+                            val res = LocalAdbClient.reconnect(context)
+                            UnifiedShellRouter.probe(context)
+                            onShowMessage(res.output)
+                        }
+                    }
+                )
+            }
+        }
+
+        // 2x2 Flat Tonal Telemetry Pills
+        item(key = "sys_telemetry_grid") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PixelTelemetryPill(
+                        label = "CPU Peak",
+                        value = cpuLabel,
+                        accentColor = ElectricCyan,
+                        icon = Icons.Filled.Memory,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigate(ToolDestination.HARDWARE_SENSORS) }
+                    )
+                    PixelTelemetryPill(
+                        label = "Display",
+                        value = displayLabel,
+                        accentColor = PixelEmerald,
+                        icon = Icons.Filled.Speed,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onOpenNonRootTab(0) }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PixelTelemetryPill(
+                        label = "Battery",
+                        value = battTempLabel,
+                        accentColor = PixelAmber,
+                        icon = Icons.Filled.BatteryChargingFull,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onOpenNonRootTab(2) }
+                    )
+                    PixelTelemetryPill(
+                        label = "RAM",
+                        value = ramLabel,
+                        accentColor = PixelPurple,
+                        icon = Icons.Filled.DeveloperBoard,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onOpenNonRootTab(1) }
+                    )
+                }
+            }
+        }
+
+        // Section: System Controls
+        item(key = "sec_system_controls_header") {
+            PixelSectionHeader(
+                title = "System Controls",
+                pillText = statusPillText,
+                pillColor = statusPillColor
+            )
+        }
+
+        item(key = "row_display_motion") {
+            PixelFlatToolRow(
+                title = "Display & Motion",
+                subtitle = "Animations, refresh rate, DPI & dark mode",
+                icon = Icons.Filled.Speed,
+                badgeColor = PixelBlue,
+                onClick = { onOpenNonRootTab(0) }
+            )
+        }
+        item(key = "row_apps_debloat") {
+            PixelFlatToolRow(
+                title = "Apps & Debloat",
+                subtitle = "Disable bloatware, trim cache & export APKs",
+                icon = Icons.Filled.Apps,
+                badgeColor = PixelEmerald,
+                onClick = { onOpenNonRootTab(1) }
+            )
+        }
+        item(key = "row_battery_bg") {
+            PixelFlatToolRow(
+                title = "Battery & Background",
+                subtitle = "Doze mode, wakelocks, standby & Game Mode",
+                icon = Icons.Filled.BatteryChargingFull,
+                badgeColor = PixelAmber,
+                onClick = { onOpenNonRootTab(2) }
+            )
+        }
+        item(key = "row_privacy_dns") {
+            PixelFlatToolRow(
+                title = "Privacy & DNS",
+                subtitle = "Private DNS, scan limits & permissions",
+                icon = Icons.Filled.Dns,
+                badgeColor = PixelTeal,
+                onClick = { onOpenNonRootTab(3) }
+            )
+        }
+        item(key = "row_logs_macros") {
+            PixelFlatToolRow(
+                title = "Logs & Macros",
+                subtitle = "Logcat export, dumpsys & .amtprofile runner",
+                icon = Icons.Filled.Terminal,
+                badgeColor = PixelPurple,
+                onClick = { onOpenNonRootTab(4) }
+            )
+        }
+        item(key = "row_hidden_flags") {
+            PixelFlatToolRow(
+                title = "Hidden Menus & Flags",
+                subtitle = "Desktop mode, SystemUI Tuner & feature flags",
+                icon = Icons.Filled.Flag,
+                badgeColor = PixelOrange,
+                onClick = { onOpenNonRootTab(5) }
+            )
+        }
+
+        // Section: Hardware Info
+        item(key = "sec_hw_info_header") {
+            PixelSectionHeader(title = "Hardware Info")
+        }
+
+        item(key = "row_system_specs") {
+            PixelFlatToolRow(
+                title = "System Specs",
+                subtitle = "SoC, display capabilities & sensor health",
+                icon = Icons.Filled.DeveloperBoard,
+                badgeColor = ElectricCyan,
+                onClick = { onNavigate(ToolDestination.HARDWARE_SENSORS) }
+            )
+        }
+        item(key = "row_network_auditor") {
+            PixelFlatToolRow(
+                title = "Network & App Auditor",
+                subtitle = "5G/Wi-Fi diagnostics, permissions & trackers",
+                icon = Icons.Filled.Router,
+                badgeColor = PixelIndigo,
+                onClick = { onNavigate(ToolDestination.NETWORK_DEV_LAB) }
+            )
+        }
+        item(key = "row_field_ref") {
+            PixelFlatToolRow(
+                title = "Field Reference & OBD-II",
+                subtitle = "Pinouts, wire gauges & fault code lookup",
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                badgeColor = PixelTeal,
+                onClick = { onNavigate(ToolDestination.FIELD_REFERENCE) }
+            )
+        }
+
+        // Progressive disclosure: Root & Recovery (FOSS or rooted devices)
+        if (BuildConfig.ENABLE_FULL_ROOT_FLASHING || routerStatus.rootReady) {
+            item(key = "sec_root_header") {
+                PixelSectionHeader(
+                    title = "Root & Recovery",
+                    pillText = if (routerStatus.rootReady) "Rooted" else "Optional",
+                    pillColor = if (routerStatus.rootReady) PixelEmerald else PixelRose
+                )
+            }
+            if (hardwareProfile.isGoogleTensor) {
+                item(key = "row_tensor_lab") {
+                    PixelFlatToolRow(
+                        title = "Pixel & Tensor Lab",
+                        subtitle = "Thermal limits, charge guard & boost clocks",
+                        icon = Icons.Filled.Memory,
+                        badgeColor = PixelRose,
+                        onClick = { onNavigate(ToolDestination.PIXEL_TENSOR_LAB) }
+                    )
+                }
+            }
+            item(key = "row_root_workbench") {
+                PixelFlatToolRow(
+                    title = "Kernel & Module Workbench",
+                    subtitle = "Modules, governors, ZRAM & boot scripts",
+                    icon = Icons.Filled.Terminal,
+                    badgeColor = PixelAmber,
+                    onClick = { onNavigate(ToolDestination.ROOT_WORKBENCH) }
+                )
+            }
+            if (BuildConfig.ENABLE_FULL_ROOT_FLASHING) {
+                item(key = "row_usb_rescue") {
+                    PixelFlatToolRow(
+                        title = "USB-C OTG Rescue",
+                        subtitle = "Phone-to-phone ADB & Fastboot recovery",
+                        icon = Icons.Filled.Usb,
+                        badgeColor = PixelBlue,
+                        onClick = { onNavigate(ToolDestination.USB_OTG_RESCUE) }
+                    )
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(14.dp)) }
+    }
+
+    if (showPairingDialog) {
+        WirelessAdbPairingDialog(
+            onDismiss = { showPairingDialog = false },
+            onResultMessage = onShowMessage
+        )
     }
 }
