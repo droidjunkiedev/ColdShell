@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v1.0.2) when running manually'
+        description: 'Release tag name (e.g. v1.0.1) when running manually'
         required: true
         type: string
 
@@ -20,43 +20,61 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Accept Android SDK licenses
+        shell: bash
         run: |
           if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
 
       - name: Decode release keystore
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          MISSING=""
           for var in ANDROID_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!var}" ]; then
-              echo "ERROR: Required GitHub Actions secret ${var} is missing or empty."
-              exit 1
+              MISSING="${MISSING} ${var}"
             fi
           done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.jks
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing required GitHub Actions repository secret(s):${MISSING}"
+            exit 1
+          fi
+
+          # Safely handle Windows CRLF, whitespace, UTF-8 BOM, or certutil PEM headers
+          CLEAN_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | sed '/^-----BEGIN /d; /^-----END /d' | tr -d '\r\n\t ')"
+          CLEAN_B64="${CLEAN_B64#$'\xef\xbb\xbf'}"
+          if ! printf '%s' "$CLEAN_B64" | base64 -d > app/release.jks; then
+            echo "::error::Failed to base64-decode ANDROID_KEYSTORE_BASE64. Re-encode the .jks file without extra text."
+            exit 1
+          fi
           if [ ! -s app/release.jks ]; then
-            echo "ERROR: Decoded app/release.jks is empty."
+            echo "::error::Decoded app/release.jks is empty."
+            exit 1
+          fi
+          if ! keytool -list -keystore app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Decoded app/release.jks failed verification with KEYSTORE_PASSWORD / KEY_ALIAS. Check that ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, and KEY_ALIAS match."
             exit 1
           fi
 
       - name: Build signed FOSS release APK
+        shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -67,6 +85,7 @@ jobs:
 
       - name: Stage versioned release APK
         id: stage_apk
+        shell: bash
         env:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
@@ -75,7 +94,7 @@ jobs:
             TAG_NAME="${INPUT_RELEASE_TAG}"
           fi
           if [ -z "$TAG_NAME" ]; then
-            echo "ERROR: Release tag name could not be determined."
+            echo "::error::Release tag name could not be determined."
             exit 1
           fi
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
@@ -83,7 +102,7 @@ jobs:
           APK_DIR="app/build/outputs/apk/foss/release"
           SIGNED_APK="${APK_DIR}/app-foss-release.apk"
           if [ ! -f "$SIGNED_APK" ]; then
-            echo "ERROR: Expected signed APK not found at ${SIGNED_APK}"
+            echo "::error::Expected signed APK not found at ${SIGNED_APK}"
             ls -la "$APK_DIR" || true
             exit 1
           fi
@@ -103,4 +122,5 @@ jobs:
 
       - name: Remove decoded keystore
         if: always()
+        shell: bash
         run: rm -f app/release.jks
