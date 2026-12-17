@@ -31,15 +31,30 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
       - name: Decode release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing."
+          for var in ANDROID_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Required GitHub Actions secret ${var} is missing or empty."
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.jks
+          if [ ! -s app/release.jks ]; then
+            echo "ERROR: Decoded app/release.jks is empty."
             exit 1
           fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > app/release.jks
 
       - name: Build signed FOSS release APK
         env:
@@ -52,21 +67,30 @@ jobs:
 
       - name: Stage versioned release APK
         id: stage_apk
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG_NAME="${{ inputs.release_tag }}"
+            TAG_NAME="${INPUT_RELEASE_TAG}"
           fi
-          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
-          SIGNED_APK="app/build/outputs/apk/foss/release/app-foss-release.apk"
-          if [ ! -f "$SIGNED_APK" ]; then
-            echo "ERROR: Expected signed APK not found at $SIGNED_APK"
-            ls -la app/build/outputs/apk/foss/release/
+          if [ -z "$TAG_NAME" ]; then
+            echo "ERROR: Release tag name could not be determined."
             exit 1
           fi
-          OUT_APK="app/build/outputs/apk/foss/release/ColdShell-${TAG_NAME}-arm64.apk"
-          cp "$SIGNED_APK" "$OUT_APK"
-          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+
+          APK_DIR="app/build/outputs/apk/foss/release"
+          SIGNED_APK="${APK_DIR}/app-foss-release.apk"
+          if [ ! -f "$SIGNED_APK" ]; then
+            echo "ERROR: Expected signed APK not found at ${SIGNED_APK}"
+            ls -la "$APK_DIR" || true
+            exit 1
+          fi
+
+          OUT_NAME="ColdShell-${TAG_NAME}-arm64.apk"
+          cp "$SIGNED_APK" "${APK_DIR}/${OUT_NAME}"
+          (cd "$APK_DIR" && sha256sum "$OUT_NAME" > "${OUT_NAME}.sha256")
 
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2

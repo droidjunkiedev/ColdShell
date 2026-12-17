@@ -14,9 +14,9 @@ val keystoreProps = Properties().apply {
 }
 
 val ciKeystoreFile = file("release.jks")
-val ciStorePassword: String? = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
-val ciKeyAlias: String? = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
-val ciKeyPassword: String? = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val ciStorePassword: String? = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val ciKeyAlias: String? = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val ciKeyPassword: String? = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
 
 val hasLocalSigning = keystorePropsFile.exists() && !keystoreProps.getProperty("storeFile").isNullOrBlank()
 val hasCiSigning = ciKeystoreFile.exists() &&
@@ -34,8 +34,8 @@ android {
         applicationId = "com.droidjunkie.multitool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 102
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
